@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    /**
+     * ES2022（原本 ES2020）。唯一的原因是灵感库内容用到了 `Array.prototype.at()`。
+     * WebView2 / WKWebView 都是 ES2022 起步的引擎，输出目标没有兼容性问题。
+     */
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true,
+    "strict": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noFallthroughCasesInSwitch": true,
+    /**
+     * `@/*` 指向 **灵感库子树**，不是仓库根。
+     *
+     * 897 条内容来自 fengkuang，内部一律用 `@/...` 引用（`@/lib/registry/types`、
+     * `@/components/ui/primitives` …）。让别名复刻它在原仓的目录形状，这 897 个文件
+     * 就能**一行不改**地搬过来 —— 而它们是要长期维护的资产，改一次几百处 import
+     * 纯属自找麻烦。
+     *
+     * ⚠️ 别名刻意**不**指向 `src/`：那会把 `src/lib/registry`、`src/lib/themes` 混进
+     * ETD 自己的 `src/lib/**`，两边命名风格不同（ETF 用单引号无分号，ETD 用双引号带分号），
+     * 混住之后 lint / 格式化 / 覆盖率统计全部互相干扰。ETD 现有代码仍一律用相对路径，
+     * 不受影响。
+     */
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/inspiration/*"] }
+  },
+  "include": ["src", "vite.config.ts", "vitest.config.ts"]
+}

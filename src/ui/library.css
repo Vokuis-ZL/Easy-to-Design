@@ -1,0 +1,845 @@
+.etd-lib{
+  position:fixed;inset:0;z-index:80;
+  display:flex;align-items:center;justify-content:center;
+  padding:clamp(12px,4vh,40px);
+  background:rgba(14,13,16,.38);
+  backdrop-filter:blur(8px) saturate(.9);
+  -webkit-backdrop-filter:blur(8px) saturate(.9);
+  animation:etd-lib-scrim .18s var(--ease) both;
+}
+
+@keyframes etd-lib-scrim{from{opacity:0}to{opacity:1}}
+@keyframes etd-lib-win-in{
+  from{opacity:0;transform:translateY(12px) scale(.972)}
+  to{opacity:1;transform:none}
+}
+
+.etd-lib-win{
+  /* 700 → 860：与 `.etd-modal-card` 的上限对齐（那里是 min(88vh,860px)）。
+     原来矮 160px，长页模板那种「顶部 1600px 缩略图」就少一屏。 */
+  width:min(1080px,100%);height:min(860px,100%);
+  display:flex;flex-direction:column;overflow:hidden;
+  background:var(--surf);
+  border:1px solid var(--line-2);
+  border-radius:var(--r-2xl);
+  box-shadow:0 2px 6px rgba(0,0,0,.1),0 14px 36px rgba(0,0,0,.14),0 44px 96px rgba(0,0,0,.26);
+  animation:etd-lib-win-in .26s var(--ease-out) both;
+}
+
+.etd-lib-head{
+  flex:0 0 auto;
+  display:flex;align-items:center;gap:var(--sp-4);
+  padding:0 var(--sp-5);height:56px;
+  background:var(--surf);
+  border-bottom:1px solid var(--line);
+  /*  头部是「一整条固定行」，必须 nowrap（`flex-wrap` + 钉死高度 + 不裁剪
+     三者同在时，换行的第二行会溢出头部、压到下方的分类栏）。
+     窄宽度由 tab 条与搜索框各自收缩、极限时 tab 横向滚动来吸收。 */
+  flex-wrap:nowrap;
+  overflow:hidden;
+}
+/* 换行没了，就得让「计数」与「关闭」先让位 —— 它们是头部里最不重要的两项。
+   `min-width:0` 是必需的：不写的话 flex 项的最小内容宽度会让它顶掉收缩空间，
+   于是整条头部的收缩链断在它身上。 */
+/* 计数与关闭按钮是头部里最不重要的两项，让它们先让位 ——
+   但**计数本身不该被裁**：它是固定短文本（`共 3842 项`），参与收缩只会被压掉几像素，
+   `text-overflow:ellipsis` 于是把省略号画在奇怪的位置，界面读作「共 384…▯」的乱码方块
+   （实测宽 53 而 scrollWidth 57）。
+   所以：宽度保住（`0 0 auto`），让宽度差全部由 tab 条的横向滚动吸收。 */
+/*  这里曾有一条 `.etd-lib-head .etd-lib-count{flex:0 0 auto;…}`，
+     随头部那行「共 N 项」一起删掉了 —— 元素没了规则就是死代码。 */
+.etd-lib-head > button{flex:0 0 auto}
+
+.etd-lib-head .brand{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px}
+/*  头部三段式（2026-10）：左 flank / tab / 右 flank。
+   左右两个 flank 都是 `flex:1 1 0`（**等宽基**），中间的 tab 是 `flex:0 0 auto` ——
+   等宽基 + 中间固定宽，三者相加必然让 tab 落在头部中轴上。
+   改前 tab 紧跟在标题后面，整组中心落在中轴左侧，读起来像标题的附属品。
+    别把 flank 改成 `flex:1 1 auto`：auto 基会让两侧宽度随内容漂，tab 又不在中间了。 */
+.etd-lib-headend{
+  flex:1 1 0;min-width:0;
+  display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-3);
+}
+/*  头部 nowrap 后，副标题（一长串统计）必须单行省略；
+    `min-width:0` 必须写 —— 不写它，flex 项的最小内容宽度顶掉收缩空间，收缩链断在这儿。 */
+/*  brand 不写 `flex` 声明：会把左 flank 的 `flex:1 1 0`（等宽基）覆盖回 auto，
+    tab 就不在中轴上了。`min-width:0` 的意图同上。 */
+.etd-lib-head .brand{min-width:0}
+/*  同样必须独立成条：`layout-clip.test.ts` 按「最后一个复合成分」定位规则。 */
+.etd-lib-head .brand b,
+.etd-lib-head .brand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.etd-lib-head .brand b{flex:0 0 auto}
+.etd-lib-head .brand b{font-size:var(--fs-15);font-weight:900;letter-spacing:var(--tr-display);color:var(--ink)}
+.etd-lib-head .brand span{font-size:var(--fs-11);font-weight:600;letter-spacing:var(--tr-eyebrow);text-transform:uppercase;color:var(--ink-5)}
+
+.etd-lib-search{
+  display:flex;align-items:center;gap:var(--sp-2);
+  /* 在三段式头部里它属于**右 flank**，不再是撑满的弹性项：
+     `flex:0 1 240px` = 想要 240，空间不够可以缩（下限由 min-width 兜住）。 */
+  height:34px;flex:0 1 240px;min-width:96px;
+  padding:0 14px;
+  background:var(--surf-2);
+  border:1px solid var(--line-2);
+  border-radius:var(--r-pill);
+  color:var(--ink-4);
+  transition:border-color var(--t) var(--ease),background var(--t) var(--ease),box-shadow var(--t) var(--ease),color var(--t) var(--ease);
+}
+.etd-lib-search:hover{background:var(--surf-3);color:var(--ink-3)}
+.etd-lib-search:focus-within{background:var(--surf);border-color:var(--accent);color:var(--ink);box-shadow:0 0 0 3px var(--accent-ring)}
+.etd-lib-search svg{flex:0 0 auto}
+.etd-lib-search input{border:none;outline:none;background:transparent;width:100%;min-width:0;font-size:var(--fs-13);font-weight:500;letter-spacing:var(--tr-body)}
+.etd-lib-search input::placeholder{color:var(--ink-5)}
+
+/*  原 `.etd-lib-count{…min-width:72px…}` 已随头部那行「共 N 项」删除。
+     `min-width:72px` 是当初为「计数被压出省略号乱码」加的，
+     而乱码的真因是元素参与了收缩 —— 元素删了，问题不存在，规则也不该留。 */
+
+/* 主导航条：40px —— 比顶栏(44)矮一档的工具条量级，没有更早那版 32px 的「细线」观感。
+    特异性必须压过 `floats.css` 的 `.etd-tabsrow button`（两者都是 0,1,1，
+   而 floats 是**最后加载**的，加载顺序会让它赢）。所以带 `.etd-lib-head` 前缀。 */
+/* 懒加载占位：预览 iframe 挂上来之前先给三根骨架条。
+   之前这里什么都不渲染，滚动时下半屏卡片是纯空白，看着就像「预览图坏了」，
+   而观察器万一不触发，那张卡会永远空着。 */
+.etd-lib-shot-ph{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;gap:8px;
+  padding:12px 10px;
+  background:var(--surf-2);
+}
+.etd-lib-shot-bar{display:block;height:8px;border-radius:var(--r-pill);background:var(--surf-4)}
+.etd-lib-shot-bar:nth-child(1){width:72%;height:12px}
+.etd-lib-shot-bar:nth-child(2){width:100%}
+.etd-lib-shot-bar:nth-child(3){width:54%}
+/* 微光扫过。动 background-position 而不是 transform —— 与「只动 opacity/背景」的规矩一致 */
+.etd-lib-shot-ph::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,transparent 38%,rgba(255,255,255,.5) 50%,transparent 62%);
+  background-size:220% 100%;
+  animation:etd-lib-shot-shimmer 1.25s linear infinite;
+}
+@keyframes etd-lib-shot-shimmer{
+  from{background-position:180% 0}
+  to{background-position:-80% 0}
+}
+
+.etd-lib-head .etd-lib-tabs{position:relative;gap:2px;margin-bottom:0}
+.etd-lib-head .etd-lib-tabs button{
+  height:40px;
+  /*  宽度是算出来的，不是估的（实测头部总宽 1079）。
+     现在能一次排下 7 个 tab，靠的是**删掉了头部两处占位**：
+       - brand 的副标题「3802 动效 · 20 模板 · 467 图标 · 特效 · 75 品牌」→ brand 235 缩到 ~70
+       - 搜索框右边的「共 3842 项」→ 省 72 + 10 间距
+     省出的 ~165px 足够把 `padding` 还原成 `0 18px`（比收紧到 12px 多用 84px）还有富余。
+      别为了「看着宽松」把副标题或计数加回来 ——
+       两者任一回来，tab 条立刻被挤到 458 < 510 而重新出现横向滚动，
+       而滚动条是被隐藏的（见 floats.css 的 mask），界面上**看不出还能往右滑**，
+       表现为「tab 有滑动，无法一次全部显示」。 */
+  padding:0 18px;
+  font-size:var(--fs-13);
+  font-weight:700;
+  border-radius:var(--r-pill);
+}
+.etd-lib-tabpill{
+  position:absolute;left:0;top:0;z-index:0;
+  border-radius:var(--r-pill);
+  background:var(--accent);
+  box-shadow:var(--sh-2);
+  pointer-events:none;
+  transition:transform 300ms var(--ease-out),width 300ms var(--ease-out),height 300ms var(--ease-out),background 200ms var(--ease);
+}
+.etd-lib-tabs button{position:relative;z-index:1}
+/* tab 条是三段式里的**中段**：`flex:0 0 auto` 不许它参与收缩。
+   屏幕不够宽时由它自己横向滚动（`.etd-tabsrow` 已有滚动容器），
+   而不是让两侧 flank 把它挤扁 —— 挤扁会把"居中"变成"看起来偏了"。 */
+.etd-lib-head .etd-lib-tabs{flex:0 0 auto}
+.etd-lib-head .etd-lib-tabs button.on,
+.etd-lib-head .etd-lib-tabs button.on:hover{
+  background:transparent;color:var(--accent-ink);border-color:transparent;box-shadow:none;
+}
+@media (prefers-reduced-motion:reduce){
+  .etd-lib-tabpill{transition:none}
+}
+
+/* ── 悬停即循环播放的「正在播」提示 ──────────────────────────────────────
+   悬停时动画会从头重播（机制见 lib/preview.ts §3）。这条提示的作用是让
+   「这一张现在在动」和「其余是静止帧」在视觉上可分辨 —— 否则用户点了三张卡
+   看到三张静止截图，会以为素材本身就是静态的。
+
+    用 inset box-shadow 而不是 `outline`：素材预览的内容会贴着缩略图四边，
+   `outline` 画在边框外侧，会被卡片自己的 `overflow:hidden` 切掉一半。
+    不加投影：区 0 外壳（面板 / 大卡）一律不承载阴影（AGENTS.md「景深」），
+   这里靠一条 2px 实心 --accent 环就够读，不必再叠一层模糊。
+    悬停态不许改 `border-radius`（AGENTS.md 明令：圆角在 hover 时跳一下最刺眼）。 */
+.etd-lib-thumb,
+.etd-lib-shot{
+  transition:box-shadow var(--t) var(--ease);
+}
+.etd-lib-thumb:hover,
+.etd-lib-shot:hover{
+  box-shadow:inset 0 0 0 2px var(--accent);
+}
+/* 减弱动效时动画被 `lib/preview.ts` 的 `@media (prefers-reduced-motion:no-preference)`
+   整块跳过，所以此时缩略图是静止的 —— 提示环必须一起撤掉，
+   否则会给用户一个「在播但其实没播」的假信号。 */
+@media (prefers-reduced-motion:reduce){
+  .etd-lib-thumb:hover,
+  .etd-lib-shot:hover{box-shadow:none}
+}
+
+.etd-lib-body{flex:1 1 auto;min-height:0;display:flex;align-items:stretch}
+
+.etd-lib-side{
+  flex:0 0 190px;min-width:0;
+  display:flex;flex-direction:column;gap:2px;
+  padding:10px 8px;
+  background:var(--surf-2);
+  border-right:1px solid var(--line);
+  overflow:auto;
+  scrollbar-width:none;
+}
+.etd-lib-side::-webkit-scrollbar{display:none}
+.etd-lib-side button{
+  display:flex;align-items:center;gap:var(--sp-3);
+  width:100%;min-width:0;
+  height:32px;padding:0 10px;
+  border:1px solid transparent;border-radius:var(--r-md);
+  background:transparent;
+  text-align:left;
+  /* 行高 1.2：这盒子 overflow:hidden，1 会切掉中文与拉丁下行部（见 css-clip.test.ts） */
+  font-size:var(--fs-12);font-weight:600;line-height:1.2;color:var(--ink-2);
+  cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-lib-side button:hover{background:var(--surf-4);color:var(--ink)}
+.etd-lib-side button.on{
+  background:var(--accent);color:var(--accent-ink);border-color:var(--accent);
+  box-shadow:0 1px 2px rgba(17,17,20,.32),var(--sh-2);
+}
+.etd-lib-side button.on:hover{background:var(--accent-hover)}
+.etd-lib-side button svg{flex:0 0 auto;opacity:.72;transition:opacity var(--t-fast) var(--ease)}
+.etd-lib-side button:hover svg{opacity:.9}
+.etd-lib-side button.on svg{opacity:1}
+.etd-lib-side button .n{margin-left:auto;font-size:var(--fs-11);font-weight:700;opacity:.5;font-variant-numeric:var(--tnum)}
+.etd-lib-side button.on .n{opacity:.75}
+.etd-lib-side .side-hint{margin-top:var(--sp-3);padding:0 10px;font-size:var(--fs-11);line-height:1.7;color:var(--ink-5)}
+
+.etd-lib-main{flex:1 1 auto;min-width:0;min-height:0;width:100%;max-width:100%;overflow:hidden;padding:0;display:flex;flex-direction:column;background:var(--surf)}
+.etd-lib-main>*{min-height:0}
+.etd-lib-main>*{width:100%;max-width:100%;box-sizing:border-box}
+.etd-lib-main>*{min-height:0}
+.etd-lib-main>div{scrollbar-width:none}
+.etd-lib-main>div::-webkit-scrollbar{display:none}
+
+.etd-lib-hint{
+  flex:0 0 auto;
+  padding:10px 20px;
+  font-size:var(--fs-11);line-height:1.5;font-weight:500;color:var(--ink-4);
+  /*  这里原本写着 `background:var(--surf)` —— 但它的父级 `.etd-lib-main` 就是同一个
+     颜色，属于**冗余声明**：视觉上一行没变，代价是它让这条「提示文字带」读起来像一张卡片
+     （`check-css-specificity.mjs` 的 R2 正是按「装饰性文字行不得带容器外观」判的）。
+     真要给它底色，就该顺便把类名里的 `-hint` 去掉，承认它是一条带。 */
+  border-bottom:1px solid var(--line);
+}
+
+.etd-lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;width:100%}
+.etd-lib-grid.etd-lib-grid-icons{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.etd-lib-grid.etd-lib-grid-icons .etd-lib-card{min-width:0}
+/* 品牌列的子版式网格：手机竖卡单列，桌面 1280 宽卡跨两列，避免在窄列里被压成宽短条 */
+.etd-lib-btplgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;align-items:start}
+/* 品牌列占满整行：列头是横条，子卡在下方全宽网格一排多个 */
+.etd-lib-brandcol{grid-column:1/-1}
+.etd-lib-card.etd-lib-brandhead{flex-direction:row;align-items:center;gap:10px;padding:10px 14px;cursor:pointer}
+.etd-lib-brandhead-name{font-size:var(--fs-13);font-weight:800;white-space:nowrap}
+.etd-lib-brandhead-desc{flex:1 1 auto;min-width:0;font-size:var(--fs-11);color:var(--ink-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.etd-lib-brandhead-count{flex:0 0 auto;font-size:var(--fs-11);font-weight:700;color:var(--ink-4);white-space:nowrap;font-variant-numeric:var(--tnum)}
+.etd-lib-brandhead .etd-lib-actions{margin-left:auto;flex:0 0 auto}
+/* 卡片长度统一：版式子卡与网页卡的预览是固定高度窗口（只看顶部一段），
+   不再随 412×892 / 1280×800 / 长页等宽高比忽高忽低；整页模板卡本就同宽高比，不动 */
+.etd-lib-btpl .etd-lib-shot{height:210px;aspect-ratio:auto}
+.etd-lib-webcard .etd-lib-shot{height:220px;aspect-ratio:auto}
+
+/* 网格条目：只用纯 CSS hover，不挂 .etd-tilt（3802 条不能做 JS 指针跟随） */
+.etd-lib-card{
+  background:var(--surf);
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  overflow:hidden;
+  display:flex;flex-direction:column;
+  box-shadow:var(--sh-1);
+  transition:transform .18s var(--ease-spring),box-shadow .18s var(--ease),border-color .18s var(--ease);
+}
+.etd-lib-card:hover{
+  transform:translateY(-2px);
+  box-shadow:var(--sh-4),0 2px 6px rgba(0,0,0,.08);
+  border-color:var(--accent-line);
+}
+.etd-lib-card:active{transform:translateY(0) scale(.98);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.etd-lib-card[role="button"]{cursor:pointer}
+.etd-lib-card[role="button"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* 保险：网格条目永不吃 .etd-tilt（3802 条不做 JS 指针跟随，否则滚动卡）。
+   :not(.etd-tilt) 让误挂 class 也失效，且不影响它们自己的 hover 升起。 */
+.etd-lib-card:not(.etd-tilt){transform:none}
+.etd-lib-card:not(.etd-tilt):hover{transform:translateY(-2px);box-shadow:var(--sh-4),0 2px 6px rgba(0,0,0,.08);border-color:var(--accent-line)}
+.etd-lib-card:not(.etd-tilt):active{transform:translateY(0) scale(.98);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+
+.etd-lib-thumb{
+  height:156px;
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(150deg,var(--surf-2),var(--surf-4));
+  border-bottom:1px solid var(--line);
+}
+.etd-lib-thumb .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:var(--fs-11);letter-spacing:var(--tr-eyebrow);color:var(--ink-5)}
+/* 缩略图 iframe 的 overflow:hidden 是**必需**的，不是锦上添花。
+   iframe 是独立文档，外壳的 `::-webkit-scrollbar{width:6px}` 不穿透，
+   所以素材一旦溢出，出的是浏览器默认的 15px 粗条 ——
+   同一个界面里两种粗细差 2.5 倍，一眼就看见。
+   更糟的是这里 `pointer-events:none`：用户滚不动也关不掉。
+   （内容层的隐藏在 `lib/preview.ts` 的 `centerSnippet` 里注入，两处都留着。） */
+.etd-lib-thumb iframe{width:100%;height:100%;border:none;pointer-events:none;background:#fff;overflow:hidden}
+.etd-lib-card.fill{height:100%}
+.etd-lib-card.fill .etd-lib-thumb{height:auto;flex:1 1 auto;min-height:0}
+.etd-lib-card.fill .etd-lib-meta{flex:0 0 auto}
+
+.etd-lib-meta{padding:11px 13px;display:flex;flex-direction:column;gap:7px}
+.etd-lib-name{font-size:var(--fs-12);font-weight:700;letter-spacing:var(--tr-label);color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.etd-lib-sub{font-size:var(--fs-11);font-weight:500;color:var(--ink-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.etd-lib-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+.etd-lib-actions button{
+  flex:1 1 0;min-width:0;
+  height:28px;padding:0 9px;
+  border:1px solid var(--line-2);border-radius:var(--r-md);
+  background:var(--surf);color:var(--ink-2);
+  font-size:var(--fs-12);font-weight:700;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease-spring);
+}
+.etd-lib-actions button:hover{background:var(--surf-3);border-color:var(--accent-line);color:var(--ink)}
+.etd-lib-actions button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);box-shadow:var(--sh-2)}
+
+.etd-lib-fav{
+  flex:0 0 auto !important;width:28px;
+  border:1px solid var(--line-2) !important;
+  background:var(--surf) !important;
+  color:var(--ink-5);
+  font-size:var(--fs-15) !important;line-height:1;
+  padding:0 !important;
+  transition:color var(--t-fast) var(--ease),background var(--t-fast) var(--ease) !important;
+}
+.etd-lib-fav:hover{color:var(--accent) !important;background:var(--accent-soft) !important}
+.etd-lib-fav.on{color:var(--accent-ink) !important;background:var(--accent) !important;border-color:var(--accent) !important}
+
+.etd-lib-wire{aspect-ratio:16/10;padding:18px;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.etd-lib-wire i{display:block;border-radius:var(--r-xs)}
+.etd-lib-wire .r{display:flex;gap:8px}
+.etd-lib-wire .r i{flex:1 1 auto}
+
+.etd-lib-more{display:flex;justify-content:center;padding:20px 0 4px}
+.etd-lib-more button{height:32px;padding:0 20px;border-radius:var(--r-pill);border:1px solid var(--line-2);background:var(--surf);font-size:var(--fs-12);font-weight:700;color:var(--ink-2);box-shadow:var(--sh-1);transition:background var(--t-fast) var(--ease),transform var(--t-fast) var(--ease-spring),box-shadow var(--t-fast) var(--ease)}
+.etd-lib-more button:hover{background:var(--surf-3);box-shadow:var(--sh-2)}
+.etd-lib-more button:active{transform:scale(.97)}
+
+.etd-lib-svg-box{aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;padding:18px;pointer-events:none;background:linear-gradient(150deg,var(--surf-2),var(--surf-4))}
+.etd-lib-svg-box svg{max-width:100%;max-height:100%}
+.etd-lib-svg-preview{display:flex;align-items:center;justify-content:center;min-height:120px}
+.etd-lib-brand-preview{aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;gap:10px;border-bottom:1px solid var(--line)}
+
+.etd-lib-icon{
+  position:relative;width:100%;height:100%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-2);
+  padding:14px 10px 24px;
+  /* 图标网格里的格子：短边 96~108px。--r-lg(20) 起会让小格显药丸，锁定 --r-md。 */
+  border:1px solid var(--line);border-radius:var(--r-md);
+  background:var(--surf);
+  cursor:pointer;
+  box-shadow:var(--sh-2);
+  transition:transform .2s var(--ease-out),box-shadow .2s var(--ease-out),background .2s var(--ease-out),border-color .2s var(--ease-out);
+}
+.etd-lib-icon:hover{background:var(--surf);transform:translateY(-2px);box-shadow:var(--sh-3);border-color:var(--accent-line)}
+.etd-lib-icon:active{transform:translateY(0) scale(.97)}
+.etd-lib-icon:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.etd-lib-icon-art{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;color:var(--ink-2);transition:color 180ms var(--ease),transform 180ms var(--ease-spring)}
+.etd-lib-icon-name{flex:0 0 auto;max-width:100%;margin-top:2px;font-size:var(--fs-11);font-weight:600;line-height:1.3;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.etd-lib-icon .etd-lib-actions{
+  position:absolute;left:6px;right:6px;bottom:5px;
+  justify-content:center;gap:4px;
+  opacity:0;pointer-events:none;
+  transition:opacity var(--t-fast) var(--ease);
+}
+.etd-lib-icon:hover .etd-lib-actions,.etd-lib-icon:focus-within .etd-lib-actions{opacity:1;pointer-events:auto}
+.etd-lib-icon .etd-lib-actions button{flex:0 0 auto;height:24px;padding:0 7px;border-radius:var(--r-sm);border:1px solid var(--line-2);background:rgba(255,255,255,.96);display:inline-flex;align-items:center;justify-content:center;font-size:var(--fs-11)}
+.etd-lib-icon .etd-lib-actions button:hover{background:var(--surf-3)}
+
+
+.etd-lib-mono{width:34px;height:34px;border-radius:var(--r-md);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:var(--fs-17);letter-spacing:var(--tr-display);border:1px solid rgba(0,0,0,.2);box-shadow:var(--sh-1)}
+
+.etd-libdetail-backdrop{
+  position:fixed;inset:0;z-index:96;
+  background:rgba(14,13,16,.32);
+  backdrop-filter:blur(3px);
+  -webkit-backdrop-filter:blur(3px);
+  animation:etd-lib-scrim .18s var(--ease) both;
+}
+.etd-libdetail{
+  position:fixed;top:0;right:0;bottom:0;z-index:97;
+  width:min(440px,94vw);
+  display:flex;flex-direction:column;
+  background:var(--surf);
+  border-left:1px solid var(--line-2);
+  box-shadow:-2px 0 8px rgba(0,0,0,.06),-18px 0 48px rgba(0,0,0,.18);
+  animation:etd-lib-side-in .26s var(--ease-out) both;
+}
+@keyframes etd-lib-side-in{
+  from{opacity:0;transform:translateX(28px)}
+  to{opacity:1;transform:none}
+}
+
+.etd-libdetail-head{
+  flex:0 0 auto;
+  display:flex;align-items:center;gap:var(--sp-3);
+  height:52px;padding:0 12px 0 16px;
+  background:var(--surf);
+  border-bottom:1px solid var(--line);
+}
+.etd-libdetail-title{flex:1;min-width:0;font-size:var(--fs-15);font-weight:900;letter-spacing:var(--tr-title);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.etd-libdetail-x{
+  width:30px;height:30px;border-radius:var(--r-md);
+  border:1px solid var(--line-2);background:var(--surf);
+  color:var(--ink-2);font-size:var(--fs-17);line-height:1;
+  display:flex;align-items:center;justify-content:center;
+  transition:background var(--t-fast) var(--ease),transform var(--t-fast) var(--ease-spring);
+}
+.etd-libdetail-x:hover{background:var(--accent-soft)}
+.etd-libdetail-x:active{transform:scale(.92)}
+.etd-libdetail-x:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.etd-libdetail-body{
+  flex:1 1 auto;min-height:0;overflow:auto;
+  padding:14px;
+  display:flex;flex-direction:column;gap:var(--sp-4);
+  scrollbar-width:none;
+}
+.etd-libdetail-body::-webkit-scrollbar{display:none}
+
+/* 详情抽屉里的卡片：数量少（每次 3~4 个），给轻量入场 + 蓝色发光环 */
+@keyframes etd-lib-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.etd-libdetail-preview,
+.etd-libdetail-meta,
+.etd-libdetail-src{
+  animation:etd-lib-rise .2s var(--ease) both;
+  transition:box-shadow 180ms var(--ease),border-color 180ms var(--ease),transform 180ms var(--ease-spring);
+}
+.etd-libdetail-preview:hover{border-color:var(--accent-line);box-shadow:var(--sh-3)}
+.etd-libdetail-meta:hover{border-color:var(--accent-line);box-shadow:var(--sh-3)}
+.etd-libdetail-src:hover{border-color:var(--accent-line);box-shadow:var(--sh-3)}
+.etd-libdetail-preview{
+  flex:0 0 auto;min-height:200px;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--surf-2);
+  border:1px solid var(--line);border-radius:var(--r-lg);
+  overflow:hidden;padding:14px;
+}
+/* 同上：详情抽屉的大图也是缩略图，滚动条同样是纯视觉污染。 */
+.etd-libdetail-preview iframe{width:100%;height:250px;border:0;display:block;background:#fff;overflow:hidden}
+.etd-libdetail-preview>svg{max-width:88px;max-height:88px;color:var(--ink-2)}
+
+.etd-libdetail-meta{margin:0;padding:0;display:flex;flex-direction:column;background:var(--surf);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.etd-libdetail-row{display:flex;align-items:baseline;gap:10px;padding:10px 13px;transition:background var(--t-fast) var(--ease)}
+.etd-libdetail-row:hover{background:var(--accent-soft)}
+.etd-libdetail-row+.etd-libdetail-row{border-top:1px solid var(--line)}
+.etd-libdetail-row dt{flex:0 0 88px;font-size:var(--fs-11);font-weight:700;letter-spacing:var(--tr-eyebrow);text-transform:uppercase;color:var(--ink-4)}
+.etd-libdetail-row dd{margin:0;flex:1;min-width:0;font-size:var(--fs-12);color:var(--ink-2);overflow-wrap:anywhere;font-variant-numeric:var(--tnum)}
+
+.etd-libdetail-src{background:var(--surf);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.etd-libdetail-src summary{cursor:pointer;padding:10px 13px;font-size:var(--fs-12);font-weight:800;letter-spacing:var(--tr-meta);color:var(--ink-3);transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
+.etd-libdetail-src summary:hover{background:var(--accent-soft);color:var(--accent)}
+.etd-libdetail-src pre{margin:0;padding:0 13px 13px;font-size:var(--fs-11);line-height:1.65;color:var(--ink-3);white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;-webkit-user-select:text;user-select:text}
+
+.etd-libdetail-foot{flex:0 0 auto;display:flex;gap:var(--sp-3);padding:12px 14px;background:var(--surf);border-top:1px solid var(--line)}
+.etd-libdetail-foot button{
+  flex:1 1 auto;height:36px;padding:0 12px;
+  border-radius:var(--r-md);border:1px solid var(--line-2);background:var(--surf);
+  font-size:var(--fs-12);font-weight:700;color:var(--ink-2);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease-spring);
+}
+.etd-libdetail-foot button:hover{background:var(--surf-3);border-color:var(--accent-line)}
+.etd-libdetail-foot button:active{transform:scale(.96)}
+.etd-libdetail-foot button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.etd-libdetail-foot .etd-libdetail-add{
+  background:var(--accent);color:var(--accent-ink);border-color:var(--accent);
+  box-shadow:var(--sh-2);
+  transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),box-shadow 180ms var(--ease),transform 180ms var(--ease-spring);
+}
+.etd-libdetail-foot .etd-libdetail-add:hover{background:var(--accent-hover);border-color:var(--accent-hover);box-shadow:var(--sh-3)}
+.etd-libdetail-foot .etd-libdetail-add:active{background:var(--accent-press);transform:scale(.97)}
+.etd-libdetail-foot .etd-libdetail-fav{flex:0 0 46px;font-size:var(--fs-15)}
+.etd-libdetail-foot .etd-libdetail-fav.on{color:var(--accent)}
+
+@media (max-width:900px){
+  .etd-lib-head .brand span{display:none}
+  .etd-lib-search{flex-basis:104px}
+  .etd-lib-side{flex-basis:158px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .etd-lib,.etd-lib-win,.etd-libdetail,.etd-libdetail-backdrop{animation:none}
+  .etd-lib-card,.etd-lib-icon,.etd-libdetail-x,.etd-lib-more button,.etd-libdetail-foot button{transition:none}
+  .etd-lib-card:hover,.etd-lib-icon:hover,.etd-libdetail-x:active,.etd-lib-more button:active,.etd-libdetail-foot button:active{transform:none}
+  .etd-libdetail-preview,.etd-libdetail-meta,.etd-libdetail-src{animation:none}
+  .etd-libdetail-preview:hover,.etd-libdetail-meta:hover,.etd-libdetail-src:hover{box-shadow:none}
+  .etd-libdetail-row,.etd-libdetail-src summary{transition:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .etd-lib-card:not(.etd-tilt):hover{transform:none;box-shadow:none}
+  .etd-libdetail-foot .etd-libdetail-add{transition:none}
+  .etd-libdetail-foot .etd-libdetail-add:hover,.etd-libdetail-foot .etd-libdetail-add:active{transform:none}
+}
+.etd-lib-shot{position:relative;width:100%;aspect-ratio:3/4;background:var(--surf-3);border-bottom:1px solid var(--line);overflow:hidden}
+/* overflow:hidden 的理由同 `.etd-lib-thumb iframe`（见上面那段注释）：iframe 是独立文档，
+   外壳的细滚动条规则不穿透，素材一溢出会出 15px 浏览器默认粗条，而这里 pointer-events:none，
+   用户滚不动也关不掉。 */
+.etd-lib-shot iframe{position:absolute;top:0;left:0;width:412px;height:892px;border:none;transform-origin:top left;pointer-events:none;background:#fff;overflow:hidden}
+.etd-lib-brand-shot{position:relative;overflow:hidden;aspect-ratio:16/9;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:10px}
+.etd-lib-brand-shot .etd-lib-shot{position:absolute;inset:0;aspect-ratio:auto;border-bottom:none;opacity:.28}
+.etd-lib-brand-shot .etd-lib-shot iframe{width:412px;height:892px;transform:scale(.16);transform-origin:top left}
+.etd-lib-brand-mark{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:var(--r-md);flex:0 0 auto;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.etd-lib-brand-dots{position:relative;z-index:1;display:inline-flex;gap:3px;flex:0 0 auto}
+.etd-lib-brand-dots i{width:10px;height:10px;border-radius:var(--r-pill);display:block}
+.etd-lib-brand-preview{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;padding:18px}
+.etd-lib-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.45;min-height:30px}
+.etd-lib-card.zombie .etd-lib-thumb{filter:grayscale(.7);opacity:.55}
+.etd-lib-card.zombie{background:var(--surf-2)}
+.etd-lib-card.zombie:hover{opacity:1}
+.etd-lib-card.zombie .etd-lib-thumb{filter:grayscale(.7) opacity(.5)}
+.etd-lib-zombie-tag{position:absolute;top:8px;right:8px;z-index:2;padding:2px 7px;border-radius:var(--r-pill);background:rgba(10,10,12,.82);color:#fff;font-size:var(--fs-10);font-weight:600;letter-spacing:var(--tr-meta)}
+@media (prefers-reduced-motion:reduce){
+  .etd-lib-shot{transition:none}
+  /* 逐项精确降级，不用 blanket 通配 */
+  .etd-lib-shot-ph::after{animation:none;background:none}
+}
+/* 应用内的「减弱动效」是**另一条**通路（`[data-motion="reduced"]`，由设置面板控制），
+   与上面的系统级 @media 是两份独立清单 —— 两边都得列。否则用户在设置里选了
+   「减弱」但没开系统级开关时，骨架微光还在扫。 */
+html[data-motion="reduced"] .etd-lib-shot-ph::after{animation:none;background:none}
+html[data-motion="reduced"] .etd-set-resetall{transition:none}
+
+
+.etd-lib-credit{text-align:center;font-size:var(--fs-11);opacity:.5;padding:14px 0 4px;user-select:text}
+
+
+
+/* ── 灵感库标签区 ───────────────────────────────────────────────
+   默认只有一行「标签 N」开关 + 已选标签；点开才铺全量 chips ——
+   标签是进阶筛选，不该拦在第一次打开灵感库的路上。
+    已选标签**必须常显**（不进折叠区）：它是"当前结果为什么只有这些"的唯一解释。 */
+.etd-libtags{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);padding:var(--sp-4) var(--sp-8) 0}
+.etd-libtags-tgl{
+  display:inline-flex;align-items:center;gap:var(--sp-2);
+  height:24px;padding:0 10px;
+  border:1px solid var(--line-2);border-radius:var(--r-pill);
+  background:var(--surf);color:var(--ink-3);
+  font-size:var(--fs-11);font-weight:600;cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-libtags-tgl:hover{background:var(--surf-3);color:var(--ink)}
+.etd-libtags-tgl[aria-expanded="true"]{background:var(--accent-soft-2);border-color:var(--accent-line);color:var(--ink)}
+.etd-libtags-n{
+  padding:0 4px;border-radius:var(--r-pill);
+  background:var(--accent-soft-2);color:var(--ink-3);
+  font-size:var(--fs-10);font-weight:700;font-variant-numeric:var(--tnum);
+}
+.etd-libtags-tgl[aria-expanded="true"] .etd-libtags-n{background:var(--surf)}
+.etd-libtags-cnt{margin-left:4px;font-size:var(--fs-10);color:var(--ink-4);font-variant-numeric:var(--tnum)}
+.etd-libtags-clear{
+  margin-left:auto;height:22px;padding:0 8px;
+  border:none;border-radius:var(--r-sm);background:transparent;
+  color:var(--ink-4);font-size:var(--fs-11);font-weight:600;cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease);
+}
+.etd-libtags-clear:hover{background:var(--surf-3);color:var(--ink)}
+.etd-libtags-wrap{flex:1 1 100%;margin-top:var(--sp-2);padding-bottom:var(--sp-3);border-bottom:1px solid var(--line)}
+
+/* ── tab 加长 + 搜索框点击展开 ────────────────────────────────────
+   tab 加长加稳（padding / 图标 / 字号提档）；
+   「.etd-lib-tabpill」选中态滑块量的是按钮自己的 rect，tab 变宽它自动跟着变。 */
+/*  必须带 .etd-lib-head 前缀：同文件另一条是 (0,3,1)，
+   写成 (0,2,1) 会被它压掉。 */
+.etd-lib-head .etd-lib-tabs button{padding:11px 26px;font-size:var(--fs-13);gap:8px}
+.etd-lib-tabs button svg{width:16px;height:16px}
+
+/* 搜索框：点击后**变长**。
+   空间账：6 个加宽后的 tab 占掉约 700px，弹窗 1080px 只剩 380px 分给两侧 flank ——
+   搜索框常态 200px，focus 时长到 360px，靠**右 flank 临时吃掉左边那格空余**
+   （左 flank 里只有「灵感库」三个字，有 200px 的闲置）。
+   tab 会左移一点：这是可接受的 —— 你在搜索，不是在浏览分类。
+    flex-grow 与 flex-basis 都要写进 transition，少一个就会「啪」地跳过去。
+    属性值必须写在一行 —— css-syntax.test.ts 把任何以逗号结尾的行判成悬空逗号（已撞两次）。 */
+.etd-lib-head:focus-within .etd-lib-headend{flex-grow:2.4}
+.etd-lib-search{
+  flex:0 1 200px;
+  transition:flex-basis var(--m-swap) var(--ease),flex-grow var(--m-swap) var(--ease),background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),box-shadow var(--m-swap) var(--ease);
+}
+.etd-lib-search:focus-within{
+  flex:0 0 360px;
+  background:var(--surf);
+  border-color:var(--accent);
+  box-shadow:var(--sh-2);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   灵感库（新内容层）—— 壳用 ETD 的声音，卡片用参考库的声音
+   ═══════════════════════════════════════════════════════════════════
+
+   为什么同一块面板里并存两套视觉语言（这是刻意的分割，不是没统一）：
+
+   · **壳**（页签条 / 搜索 / 筛选 / 计数）沿用 ETD：中性 off-white 表面、近黑强调、
+     1px hairline、20px 以上圆角。面板必须读起来仍是 ETD 的一部分。
+   · **卡片**用参考库的语言：纯黑舞台、6px 小圆角、12px 紧凑间距、无投影、
+     等宽元数据。理由是**舞台必须安静** —— 卡片里跑的是第三方动效 demo，
+     任何有彩度、有体积的东西都会去和 demo 抢注意力，demo 就没法被评估了。
+     （参考实现自己的设计约定也是这条：「外壳刻意安静，让活的 demo 成为屏幕上唯一亮的东西」。）
+
+   归属：本族归 `library.css`（`.etd-lib*` 的同一个主人），卡片/舞台的样式由
+   `src/inspiration/styles/tailwind.css` 的 `atlas-*` 提供 —— 那套被 `.etd-ins`
+   作用域圈住，出不了这个面板。 */
+.etd-ins-root{
+  display:flex;flex-direction:column;gap:var(--sp-4);
+  min-height:0;height:100%;
+  /* 面板底用 ETD 的分区色，而不是库内的纯黑 —— 纯黑留给卡片舞台 */
+  background:var(--surf-2);
+}
+
+/* 「动效」tab 内的两个并列视图切换器。
+   它换的是**内容种类**（可看的 demo 库 / 可拖的素材库），不是同一棵树上的筛选项，
+   所以独立于灵感库那圈分类侧栏。 */
+.etd-ins-switch{
+  display:flex;align-items:center;gap:var(--sp-2);
+  flex:0 0 auto;
+  padding:var(--sp-3) var(--sp-4) 0;
+}
+.etd-ins-switch-btn{
+  display:inline-flex;align-items:center;gap:var(--sp-2);
+  height:28px;padding:0 var(--sp-4);
+  border:1px solid var(--line);border-radius:var(--r-pill);
+  background:var(--surf);color:var(--ink-3);
+  font-size:var(--fs-11);font-weight:600;
+  cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-ins-switch-btn:hover{border-color:var(--accent-line);color:var(--ink-2)}
+.etd-ins-switch-btn[data-on="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+/* lazy chunk 到达前的占位。用纯文字而不是转圈：它只存在一个 chunk 的时长，
+   一个闪 200ms 又消失的转圈读起来像故障而不是加载。 */
+.etd-ins-loading{
+  display:flex;align-items:center;justify-content:center;
+  flex:1 1 auto;min-height:200px;
+  font-size:var(--fs-12);color:var(--ink-5);
+}
+/* 页签条：ETD 的下划线 tab，与顶栏屏幕页签同一手法 */
+.etd-ins-tabs{
+  display:flex;align-items:center;gap:var(--sp-1);
+  flex:0 0 auto;
+  border-bottom:1px solid var(--line);
+}
+.etd-ins-tab{
+  position:relative;
+  display:inline-flex;align-items:center;gap:var(--sp-2);
+  padding:var(--sp-3) var(--sp-4);
+  border:none;background:transparent;
+  font-size:var(--fs-12);font-weight:600;color:var(--ink-4);
+  cursor:pointer;
+  transition:color var(--t) var(--ease);
+}
+.etd-ins-tab:hover{color:var(--ink-2)}
+.etd-ins-tab[data-on="true"]{color:var(--accent)}
+/* 下划线 2px，不填充：顶栏「同一时刻只有一个实心 --accent」的纪律延伸到这里 */
+.etd-ins-tab[data-on="true"]::after{
+  content:"";position:absolute;left:var(--sp-3);right:var(--sp-3);bottom:-1px;
+  height:2px;background:var(--accent);
+}
+.etd-ins-tab-n{
+  font-family:var(--font-ui);font-variant-numeric:var(--tnum);
+  font-size:var(--fs-10);color:var(--ink-5);
+}
+.etd-ins-tab[data-on="true"] .etd-ins-tab-n{color:var(--accent)}
+
+/* 筛选行：搜索吃掉剩余宽度，两个下拉与计数按内容宽度排在一行里。
+    下拉必须显式 `flex:0 0 auto` + `width:auto` —— 作为 flex item 它们的默认
+   `flex-basis:auto` 在这条 row 里会被 search 的 `flex:1 1 220px` 挤到换行，
+   换行后各自拉伸成整行宽，两个孤零零的框占掉两行高度。 */
+.etd-ins-filters{
+  display:flex;align-items:center;gap:var(--sp-2);
+  flex:0 0 auto;flex-wrap:nowrap;
+}
+.etd-ins-search{
+  flex:1 1 auto;min-width:0;
+  height:30px;padding:0 var(--sp-4);
+  border:1px solid var(--line);border-radius:var(--r-md);
+  background:var(--surf);color:var(--ink);
+  font-size:var(--fs-12);
+  transition:border-color var(--t) var(--ease),box-shadow var(--t) var(--ease);
+}
+.etd-ins-search::placeholder{color:var(--ink-5)}
+.etd-ins-search:focus{
+  outline:none;border-color:var(--accent);box-shadow:var(--sh-1);
+}
+.etd-ins-select{
+  flex:0 0 auto;width:auto;max-width:160px;
+  height:30px;padding:0 var(--sp-3);
+  border:1px solid var(--line);border-radius:var(--r-md);
+  background:var(--surf);color:var(--ink-2);
+  font-size:var(--fs-11);
+  cursor:pointer;
+}
+.etd-ins-count{
+  flex:0 0 auto;margin-left:auto;padding-left:var(--sp-3);
+  font-size:var(--fs-10);font-variant-numeric:var(--tnum);color:var(--ink-5);
+}
+
+/* 网格：12px 紧凑间距 + 6px 小圆角，是卡片那套语言的一部分 */
+.etd-ins-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+  gap:12px;
+  min-height:0;overflow-y:auto;
+  padding:var(--sp-1) var(--sp-1) var(--sp-6);
+}
+.etd-ins-empty{
+  display:flex;align-items:center;justify-content:center;
+  flex:1 1 auto;min-height:160px;
+  border:1px dashed var(--line-2);border-radius:var(--r-lg);
+  font-size:var(--fs-12);color:var(--ink-5);
+}
+
+/* 详情浮层：区 2（浮层），按 AGENTS.md 景深纪律用 hairline + shadow，模糊只加在遮罩上
+
+   ── 层带（唯一的真相就在这段注释里；AI 面板那条带是为 `ui/ai.css` 的作者留的）──
+     0    外壳/面板          .etd-lib=80、dock/右栏=auto
+     80   灵感库整屏浮层      .etd-lib
+     96/97 素材库详情抽屉      .etd-libdetail-backdrop / .etd-libdetail
+     98/99 新内容层详情对话框 .etd-ins-overlay / .etd-ins-dialog   ← 本文件
+     100  AI 面板带（预留）    .etd-ai2 整条子树
+     120/130 通用模态 / 命令面板 .etd-modal / .etd-cmdk
+
+   为什么 98/99 不是随手挑的数：它必须**高于 80、低于 120/130**。
+      高于 80 —— `Dialog.Portal` 挂到 `document.body`，不是 `.etd-lib` 的后代；
+        `.etd-app` 又是 `display:flex` 没有 position / z-index，不构成层叠上下文，
+        于是两者在同一个根层叠上下文里比 z-index。低了就等于画在不透明库窗口**背后**。
+      低于 120/130 —— 灵感库是从别的浮层里再浮一层，它不能压过真正的模态。
+
+    这里曾经是 60/61，**低于库窗口的 80**：浮层永远看不见，而症状是「点卡片没反应」。
+      更糟的是 Radix 的 modal 顺手把 `document.body` 置成 `pointer-events:none`，
+      连关都关不掉，整个面板从此点不动 —— 没有报错，只有一块死掉的界面。
+      守具是 `src/inspiration/preview.test.tsx` 的「层带」一节：它直接解析本文件的
+      z-index 声明，数字掉回 80 以下就红。**改数字前先读这段。**
+
+   ── 给 AI 面板作者（`ui/ai.css`）的层带结论 ──
+      `.etd-ai2` 目前**没有任何 z-index**，它挂在右栏里（`position:static`），
+      也就是说整个 AI 面板都在第 0 层：灵感库一打开（80）就把它整个盖住，
+      用户说的「灵感库卡片打开时遮挡 AI 卡片」就是这个。
+      要修的是 **AI 面板这一侧**，不要动本文件：给 `.etd-ai2` 所在的宿主
+      （`.etd-right` 或 dock 容器）`position:relative; z-index:100`，
+      让它浮在 98/99 之上、120/130 之下 —— 于是预览浮层开在 AI 面板**下面**，
+      AI 卡片始终可见可点，「打开预览不遮挡 AI」这条需求就成立了。
+      反过来把本文件调到 100 以上是错的：那会让预览盖住 AI 面板，正是需求要避免的。 */
+.etd-ins-overlay{
+  position:fixed;inset:0;z-index:98;
+  background:var(--shd-scrim,rgba(17,17,20,.45));
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+}
+.etd-ins-dialog{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+  z-index:99;
+  display:flex;flex-direction:column;
+  width:min(1080px,92vw);max-height:88vh;
+  border:1px solid var(--line-2);border-radius:var(--r-2xl);
+  background:var(--surf);
+  box-shadow:var(--sh-4);
+  overflow:hidden;
+}
+.etd-ins-detail-head{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-5);
+  flex:0 0 auto;
+  padding:var(--sp-5);
+  border-bottom:1px solid var(--line);
+}
+
+/* ============================================================================
+   参考网站（`.etd-refsite*`）—— 纯外链列表
+   ============================================================================
+   这里只做一件事：**列出网站 + 一句话说明 + 点一下打开**。没有封面、没有 iframe、
+   不落画布 —— 这些站点的本体是视频 / 付费内容 / 整站作品，复刻既失真也越界，
+   所以统一改成外链。列表用 ETD 自己的表面语言（hairline + 大圆角 + 元信息等宽）。
+   ============================================================================ */
+.etd-refsite{
+  display:flex;flex-direction:column;
+  flex:1 1 auto;min-height:0;height:100%;
+  overflow:auto;
+  padding:0 18px 40px;
+}
+.etd-refsite-bar{
+  position:sticky;top:0;z-index:1;
+  display:flex;align-items:center;gap:var(--sp-3);
+  flex:0 0 auto;
+  padding:var(--sp-3) 0;
+  background:var(--surf);
+}
+.etd-refsite-search{
+  flex:1 1 200px;min-width:120px;height:32px;
+  padding:0 var(--sp-4);
+  border:1px solid var(--line-2);border-radius:var(--r-md);
+  background:var(--surf-2);color:var(--ink);
+  font-family:inherit;font-size:var(--fs-12);
+}
+.etd-refsite-search:focus{outline:none;border-color:var(--accent-line)}
+.etd-refsite-count{
+  flex:0 0 auto;
+  font-size:var(--fs-11);color:var(--ink-5);
+  font-variant-numeric:tabular-nums;
+}
+.etd-refsite-hint{
+  padding:0 0 var(--sp-3);
+  font-size:var(--fs-10);letter-spacing:var(--tr-meta);color:var(--ink-5);
+}
+.etd-refsite-empty{
+  padding:24px 0;font-size:var(--fs-12);color:var(--ink-5);
+}
+.etd-refsite-groups{display:flex;flex-direction:column;gap:var(--sp-5)}
+.etd-refsite-group{display:flex;flex-direction:column;gap:var(--sp-2)}
+.etd-refsite-gh{
+  margin:0;
+  font-size:var(--fs-11);font-weight:800;letter-spacing:var(--tr-label);
+  text-transform:uppercase;color:var(--ink-4);
+}
+.etd-refsite-list{
+  display:flex;flex-direction:column;
+  border:1px solid var(--line);border-radius:var(--r-lg);
+  overflow:hidden;
+  background:var(--surf-2);
+}
+.etd-refsite-row{
+  display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);
+  width:100%;padding:var(--sp-3) var(--sp-4);
+  border:0;border-top:1px solid var(--line);
+  background:transparent;color:var(--ink);
+  text-align:left;font-family:inherit;
+  cursor:pointer;
+  transition:background var(--m-hover) var(--ease);
+}
+.etd-refsite-row:hover{background:var(--surf-3)}
+.etd-refsite-row:focus-visible{outline:2px solid var(--accent-line);outline-offset:-2px}
+.etd-refsite-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.etd-refsite-name{font-size:var(--fs-12);font-weight:700;color:var(--ink)}
+.etd-refsite-desc{
+  font-size:var(--fs-11);color:var(--ink-4);line-height:1.4;
+  overflow:hidden;text-overflow:ellipsis;
+}
+.etd-refsite-go{
+  flex:0 0 auto;
+  font-size:var(--fs-12);color:var(--ink-5);
+  transition:color var(--m-hover) var(--ease);
+}
+.etd-refsite-row:hover .etd-refsite-go{color:var(--ink)}

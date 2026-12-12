@@ -1,0 +1,1954 @@
+:root{
+/* 投影全部换成蓝黑 rgba(17,17,20,*)，alpha 与旧值等价 —— 在 off-white 表面上重量不变，
+   但阴影边缘会带出一丝蓝，和表面层的色相同源，不再是"暖白上的死黑"。 */
+--shd-panel:0 2px 10px rgba(17,17,20,.11),0 0 0 1px rgba(17,17,20,.04);
+--shd-panel-hi:0 6px 20px rgba(17,17,20,.145),0 0 0 1px rgba(17,17,20,.05);
+--shd-rail:0 8px 24px rgba(17,17,20,.26),inset 0 1px 0 rgba(255,255,255,.10);
+/* --shd-black 已删：唯一消费者 `.etd-logo` 属 zone-0 外壳，不该有影（见 .etd-logo 注释）。
+   --ease-spring 唯一真相在 styles.css 的 :root（cubic-bezier(.34,1.3,.64,1)），
+   本文件不得重定义 —— 本文件后加载，旧副本会覆盖全局、成为第二真相。
+   本文件时长：按下 120ms / 抬起 160ms / 落定 240ms（落定要给回弹留出展开时间，
+   160ms 会截断成抖动而不是回弹）。 */
+--press:120ms;
+--lift:160ms;
+--settle:240ms;
+}
+
+.etd-app{background:var(--ui-bg)}
+
+/* `.etd-boot` = 标题栏 + 主区。标题栏由 `Boot` 渲染、主区由 `App` 渲染，
+   所以外层这个壳必须**同时**定义在两处 —— 但只有这里一份样式，
+   两边都只是内容容器，不各自定义布局。 */
+.etd-boot{
+  display:flex;flex-direction:column;height:100%;min-height:0;
+  background:var(--ui-bg);
+}
+.etd-boot > .etd-app{flex:1;min-height:0}
+
+/* 刻意不写 border-radius：这条规则的选择器特异性 (0,3,0) 会压过 .etd-btn / .pill button 的
+   --r-pill，焦点态一聚焦圆角就从药丸塌成 10px（hover/静态与 focus 不成对）。删掉即回落到元素自身的刻度。 */
+.etd-app :is(button,[role="tab"],summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.etd-app :is(button,[role="tab"],summary){-webkit-tap-highlight-color:transparent}
+
+/* Task D：逐项精确降级，不用 blanket 通配。
+    新增的每一族（图标按钮 / 状态栏）都必须**逐个登记**进这两张清单，
+   漏登记的后果是"用户选了减弱动效、按钮还在弹" —— 而 blanket 通配的解法
+   历史上被删过一次，所以宁可啰嗦也不许用通配。 */
+@media (prefers-reduced-motion:reduce){
+.etd-rail button,.etd-rail-label,.etd-page-tab,.etd-btn,.etd-select-pill,.etd-warnpill,.etd-logo,.pill,.pill button,.etd-row-item,.etd-row-act,.etd-row-ico,.etd-theme,.etd-chip,.etd-tab,.etd-tabsrow button,.etd-badge,.etd-dot,.etd-sheet,.etd-iconbtn,.etd-overflow-btn,.etd-status-btn,.etd-status-item,.etd-status-val,.etd-status-sep{transition:none!important}
+.etd-rail button:hover,.etd-rail button:active,.etd-page-tab:hover,.etd-page-tab:active,.etd-row-act:hover,.etd-row-act:active,.etd-row-item:hover,.etd-row-item:active,.etd-row-ico,.etd-logo:hover,.etd-select-pill:hover,.etd-warnpill:hover,.etd-sheet .etd-theme:hover,.pill button:active,.etd-rail-label,.etd-iconbtn:hover,.etd-iconbtn:active,.etd-overflow-btn:hover,.etd-status-btn:hover{transform:none!important}
+.etd-rail button>svg,.etd-rail button:hover>svg{transform:none!important}
+}
+
+/* ============================================================================
+   节奏基线（整个外壳只有这一处定义，其余地方只允许引用这些值）
+
+   模块 = 4px。三条对齐线：
+     --pad-sec  12px  横向装订线：顶栏左右 / 主区左右 / rail 左边距 / 分区头与行项的左右内边距
+     --sec-gap  12px  纵向装订线：分区与分区之间 = 1 个模块
+     行高阶梯   24 / 26 / 28 / 32px（分区头 / 页签 / 图标按钮 / rail 按钮）
+               全是 4 的倍数，档位差半个模块 —— "更小的东西更紧一点"因此读得出来，
+               而不是随手取的整数。
+
+   换句话说：外壳里所有"看起来该对齐"的边，都落在 12px 这条线上，
+   而所有"看起来该等距"的间距，都是 12px 的整数倍；
+   所有控件高度，都落在 4px 这条线上。
+   ============================================================================ */
+
+.etd-top{
+/* 高度锁成令牌而不是 min-height：顶栏是**不能长高**的一行。
+   min-height 的意思是"至少这么高"，一旦某个控件（长文案徽标 / 换行）多出 2px，
+   整条栏就跟着变高，下面画布被顶掉一截 —— 这是最典型的"网页感"来源，
+   也是工具型界面最忌讳的跳动。 */
+height:var(--top-h);
+/* 横向 12px 与主区左右对齐（--pad-sec 是外壳唯一的装订线）。
+   纵向 0：44px 的栏由控件自己居中，上下各留 (44 - 32) / 2 = 6px 呼吸。
+   控件统一 32px 之后这条栏只有**一个**高度档位，不再有 26/28/32 三种中线。 */
+padding:0 var(--pad-sec);
+gap:var(--sp-3);
+/*  不换行。
+   换行是"这是个网页"最强的单一信号：网页的顶栏是随内容流的，
+   而桌面工具的顶栏是一条**恒定高度的工具带**。
+   更实际的后果是 bar 会跳高 —— 窗口宽度跨过一个断点时内容跳到第二行，
+   整条栏 + 下面所有东西同时往下移，用户的视线被强行重置一次。
+   窄了就让中间的 `.etd-topzone-mid` 收缩（页签条自己横向滚），
+   而不是把栏折成两行。 */
+flex-wrap:nowrap;
+/* 不透明表面，**不带底边**：整条标题栏只有最下面一条发丝线（见 `.etd-titlebar`）。
+   原来工具栏和标签条各画一条（--line-2 0.28 + --line 0.16），两条相隔 36px，
+   中间夹着一层不同的底色 —— 三条水平线叠在一起，顶栏看起来像"三个盒子摞起来"。 */
+background:transparent;
+border-bottom:none;
+/* zone-0 不投影：阴影的含义是"浮在别的东西之上"，顶栏并不浮，
+   它只是画布上方的一条分界。留阴影会让整条栏看起来是张贴纸。 */
+box-shadow:none;
+/* 只过渡颜色类属性。**刻意不再过渡 box-shadow / padding** ——
+   它们都已经没有阴影 / 不再随内容变动了，留着只是白烧一次合成。 */
+transition:background var(--t) var(--ease),border-color var(--t) var(--ease);
+}
+
+.etd-top > *{min-width:0}
+
+/* 三段式顶栏：起手 / 中心 / 收尾。
+   为什么拆三段而不是继续一个 flex 流：中间那一段（设备选择 + 页签）是
+   唯一会随文档变长的东西，它必须**可收缩**，两端必须**不可收缩**。
+   一条平铺的 flex 里，"可收缩"和"不可收缩"混在同一层，
+   浏览器只能等比例压缩所有东西 —— 于是 logo 被压扁、次要按钮消失。
+   拆成三段后，压缩只发生在 center，两端永远完整。 */
+.etd-topzone{display:flex;align-items:center;gap:var(--sp-3);min-width:0}
+/* 两端不参与收缩：logo、产品名、导出主按钮永远不会被页签条挤掉 */
+.etd-topzone-start{flex:0 0 auto}
+.etd-topzone-end{flex:0 0 auto}
+/* 中心是唯一的收缩位：空间不够时先压它，压到底就触发 `.etd-pageset` 的横向滚动。
+   `height:100%` 是给共享墨条用的 —— 墨条贴在 `.etd-pageset` 的底边，
+   而 pageset 只有撑满这一行，墨条才会落在**整条工具栏的底边**，
+   而不是浮在 26px 高的页签下面（那正是"下划线悬在半空"的由来）。 */
+.etd-topzone-mid{flex:1 1 auto;justify-content:center;min-width:0;overflow:hidden;height:100%}
+
+/* 产品名作为 flex 子项：不收缩、不折行。
+   原来它被包在一个匿名 div 里，副标题是块级子元素，所以「标题 + 副标题」
+   天然占两行；副标题降级成 title 之后这里只需要一行。 */
+.etd-topzone-start>.etd-docname{flex:0 1 auto;min-width:0}
+
+/* 「图标 + 文字」的按钮里那个文字片段。
+   窄屏时整段隐藏，只留图标 —— 顶栏是 `nowrap` 的，宁可让次要动作退化成
+   图标（有 title 与 aria-label），也不能让它把整条栏撑出横向滚动或换行。
+
+    下面这个 @media 块里的 `1180px` 是**全仓唯一的该断点字面量**。
+     窄屏做的其实是**同一件事的两半**：一是把次要动作的文字收成图标，
+     二是把两个低频动作（版本历史 / 界面语言）收进 `⋯` 溢出菜单
+     （见下方「窄屏溢出菜单」一节）。两半必须同值 ——
+     不同步就会出现「文字没了、但 `⋯` 里也没有」这种两边都亏的中间态。
+      不要再为别的东西写第二个 1180；要跟着断点走的东西，写进这个块。 */
+.etd-btntext{display:inline}
+@media (max-width:1180px){
+.etd-btntext{display:none}
+/* 隐藏两个低频动作的宽屏形态 … */
+.etd-overflow-wide{display:none}
+/* … 同时放出 `⋯`。两个选择器写在同一块里，所以那个数字不可能只改一处。 */
+.etd-overflow{display:inline-flex}
+}
+
+/* 26×26：跟 40px 的顶栏、28px 的控件同处一个 4px 网格。
+   30×30 时它在 40px 栏里显得像一个"大图标"，把注意力从工具上抢走。 */
+.etd-logo{
+width:26px;height:26px;
+border-radius:var(--r-sm);
+overflow:hidden;
+flex:0 0 auto;
+/*  投影删掉了。它是 **zone-0 外壳**，不是浮层 —— 阴影的含义是"浮在别的东西之上"，
+   而 logo 并不浮，它和顶栏在同一张实心板上。剩下的 hover 抬起（-1px）已经足够反馈。 */
+box-shadow:none;
+transition:transform var(--lift) var(--ease-spring);
+}
+.etd-logo:hover{transform:translateY(-1px)}
+
+/* ── 工程名（顶栏的"文档身份"锚点，2026-10）───────────────────────
+   原来这个位置是常驻的产品名 `.etd-title`（15px / 800 字重，比正文重一档）。
+   现在换成**可编辑的工程名**：它是"我在编辑哪一份工程"的唯一答案，
+   而产品名是常量 —— 悬停 logo 即可得，不值得长期占位。
+
+   观感要点：它看起来必须像**文本**而不是输入框（Framer 的文档名也是这样），
+   只在 hover / focus 时才浮出输入框的边界。所以默认 border 透明、背景透明，
+   宽度按内容自适应（`size` 属性没用，用 ch 宽度 + min-width 兜住）。 */
+.etd-docname{display:flex;align-items:center;gap:var(--sp-2);position:relative;max-width:220px}
+/*  必须带 `.etd-top` 限定：`styles.css` 的输入基线是
+    `input[type="text"], input:not([type]), textarea{background:var(--surf-3);border-radius:var(--r-pill)}`
+    —— 特异性 (0,1,1)，单类 (0,1,0) 压不过它，于是工程名会被渲染成**实心药丸输入框**，
+    与这里「看起来像文本、hover 才浮出边界」的意图正好相反（实测截图能直接看出来）。
+    后代限定把它抬到 (0,2,0)，状态选择器同理。 */
+.etd-top .etd-docname-inp{
+  width:100%;min-width:72px;max-width:200px;
+  padding:3px 7px;margin:0;
+  border:1px solid transparent;border-radius:var(--r-md);
+  background:transparent;color:var(--ink);
+  font-family:inherit;font-size:var(--fs-13);font-weight:600;letter-spacing:var(--tr-label);line-height:1.2;
+  text-overflow:ellipsis;
+  transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-docname-inp::placeholder{color:var(--ink-5);font-weight:500}
+.etd-top .etd-docname-inp:hover{background:var(--surf-2);border-color:var(--line)}
+.etd-top .etd-docname-inp:focus{background:var(--surf);border-color:var(--accent-line);color:var(--ink)}
+.etd-docname-inp:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px}
+/* 保存出错时的红点：**只在出错时出现**，正常保存态归底部状态栏（避免两处常驻同一事实） */
+.etd-docname-err{
+  flex:0 0 auto;width:6px;height:6px;border-radius:var(--r-pill);
+  background:var(--ink);box-shadow:0 0 0 3px var(--accent-ring);
+}
+.etd-docname-err::after{content:""}
+/* M12 保存成功点：比错误点小一圈、更淡 —— 它是"刚发生了一次好事情"，
+   不需要像错误那样抢注意力（错误点带一圈 --accent-ring 就是为了抢）。 */
+.etd-docname-ok{
+  flex:0 0 auto;width:5px;height:5px;border-radius:var(--r-pill);
+  background:var(--accent-line);
+}
+
+/* 分段控件（segmented control）：macOS 的形态是**一条填充轨道 + 里面浮起一段**，
+   不是一颗药丸。所以圆角收到 8px、去掉描边 —— 描边会让它读成"输入框"，
+   而它其实是一组互斥选项。 */
+.pill{
+gap:2px;
+padding:2px;
+border-radius:var(--r-sm);
+background:var(--surf-2);
+/* 无描边：28 + 上下各 2 = 32px，与 .etd-btn / .etd-iconbtn / 下拉同高。
+   带 1px 透明边框那版是 34px，和邻座差 2px —— 一行里的中线会被它带歪。 */
+border:none;
+box-shadow:none;
+transition:background var(--t) var(--ease);
+}
+.pill:hover{background:var(--surf-3);box-shadow:none}
+
+.pill button,.pill select{
+/* 28px + 上下各 2px padding = 32px，与 `.etd-btn` 同在一条基线上。 */
+height:28px;
+padding:0 10px;
+font-size:var(--fs-12);
+font-weight:600;
+border-radius:var(--r-xs);
+color:var(--ink-3);
+transition:background var(--press) var(--ease),color var(--press) var(--ease),transform var(--press) var(--ease-spring);
+}
+.pill button:hover:not(:disabled),.pill select:hover{background:var(--surf-4);color:var(--ink)}
+.pill button:active:not(:disabled){transform:scale(.94)}
+/* 选中段：比轨道暗一档 + 1px 发丝内环（0 模糊）。
+   原来是实心 --accent —— 那是"主动作"的名额，全窗口只该有一个（导出）。
+   一个分段控件把名额用掉，会让右栏顶部比主按钮还抢眼，也与新的页签选中块不一致。 */
+.pill button.on{background:var(--surf-4);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}
+.pill button.on:hover:not(:disabled){background:var(--surf-4);color:var(--ink)}
+.pill button:disabled{opacity:.3}
+
+/* 设备选择器：32px，与工具栏里其余控件同高。
+    hover 的 translateY(-1px) 保留 —— 抬起是本仓库批准的 hover 反馈（AGENTS.md「动效」），
+   影去掉：抬起是位移，投影是材质，这两者在顶栏上后者是多余的。 */
+.etd-select-pill{
+height:32px;
+padding:0 26px 0 11px;
+font-size:var(--fs-12);
+font-weight:600;
+border-radius:var(--r-sm);
+/*  macOS 的工具栏弹出按钮**平时无框**：背景与描边都透明，只剩文字和系统箭头，
+    指针悬停才浮出底色。带框的版本在标题栏上像一排小输入框，这是这次要去掉的。 */
+background:transparent;
+border:1px solid transparent;
+box-shadow:none;
+color:var(--ink-2);
+/* 必须能收缩 + 省略号，否则「手机 412x892」这种标签会把 mid 区的页签挤没。
+   `min-width:0` 是 flex 收缩的前提：默认的 `auto` 会拒绝缩到内容宽度以下。 */
+flex:0 1 auto;
+min-width:0;
+max-width:140px;
+overflow:hidden;
+text-overflow:ellipsis;
+white-space:nowrap;
+transition:background var(--t) var(--ease),border-color var(--t) var(--ease),transform var(--lift) var(--ease-spring);
+}
+.etd-select-pill:hover{background:var(--surf-3);border-color:transparent;transform:none;box-shadow:none}
+.etd-select-pill:focus-visible{background:var(--surf-3);border-color:transparent}
+
+/* ============================================================================
+   页签条：从"一排实心药丸"改成"一条下划线"
+
+    为什么是下划线而不是填充色：
+   界面上**同时最多只允许存在一个实心 --accent 元素**。这是整套外壳的第一纪律
+   （rail 的高亮块 = 我在哪；导出主按钮 = 我要做什么；选中行 = 我选中了什么）。
+   页签过去是"当前屏 = 一块黑药丸"，于是首屏同时出现 4 块实心黑：
+   rail 指示块、导出主按钮、当前页签、右侧检视器的切换段。
+   四块一样的黑互相抢读，用户的眼睛要花一次额外判断才知道哪个是"页"哪个是"导航"。
+   改成 2px 下划线之后，当前屏仍然一眼可辨（比填充色更安静），
+   而实心黑的名额只剩 rail 与导出按钮各一个 —— 每块都重新拿回了全部含义。
+   ============================================================================ */
+
+/* 页签条：横向滚动，不换行。
+   为什么横向滚而不是换行/收进 `⋯`：文档可能有几十屏，换行会把顶栏顶成两行
+   （顶栏一旦长高，画布被推下去一截）；收进 `⋯` 又会让"我在第几屏"变得不可见，
+   而页签条的主要职责正是**空间定位**。横向滚是唯一同时满足"栏高恒定 + 全量可见"的。
+   滚动条一并藏掉：它在这里只是噪声（横向滚动手势与触控板都够用）。 */
+.etd-pageset{
+display:flex;
+align-items:center;
+gap:2px;
+min-width:0;
+position:relative;
+/* `flex:1 1 auto`（而不是默认的 `0 1 auto`）是**必须的**：
+   设备选择器与页签同在 mid 区里，谁都不肯先让位时 `0 1 auto` 会让两者
+   按内容宽度各自占满，实测在 800px 视口下页签被压成 **0px** ——
+   屏幕页签整个消失，用户**无法换屏**，这是功能性缺陷而不是不好看。
+   让页签主动吃掉剩余空间并横向滚动，页签就永远至少露出第一个。 */
+flex:1 1 auto;
+/*  flex-wrap 必须在这里显式写 nowrap：不写就沿用基线 `styles.css` 给
+   `.etd-pages` 写的 `flex-wrap:wrap` 值 —— 于是页签会**换行**而不是横向滚，
+   正好是上面那段注释要防的事。写 nowrap 之后 overflow-x:auto 才真的生效
+   （换行时根本没有溢出可滚）。
+   原 `.etd-pages` 一族已随顶栏改三段式一起删除（DOM 里已无引用），
+   它的换行行为正是「顶栏会跳高」的那半个原因。 */
+flex-wrap:nowrap;
+overflow-x:auto;
+overflow-y:hidden;
+scrollbar-width:none;
+-ms-overflow-style:none;
+/* 撑满工具栏那一行：共享墨条贴的是**它的**底边（见 `.etd-topzone-mid`）。 */
+height:100%;
+}
+.etd-pageset::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* M5 共享墨条：只有一个元素，靠 transform 滑动 —— 这就是"位移过去"而不是"瞬移"。
+   宽度也一起过渡（页签名长短不一，只滑不缩会露出半截）。
+    用 transform 而不是 left：left 会触发重排，而它在顶栏里、旁边还有横向滚动条。
+
+   ── 2026-11：从「2px 下划线」改成「选中块」 ──────────────────────────────
+   下划线是浏览器标签页的语言；而这条工具栏下面还有项目标签条（填充式），
+   两套"选中"语法上下相邻，读起来像两个产品。改成和项目标签同一套：
+   **比材质暗一档的圆角块 + 1px 发丝内环**（0 模糊，区 0 不许投影）。
+   尺寸 28px = 工具栏 44 − 上下各 8，与右侧图标按钮同高、同圆角。 */
+.etd-pageset-ink{
+  position:absolute;left:0;top:8px;
+  height:28px;border-radius:var(--r-sm);
+  background:var(--surf-4);
+  box-shadow:inset 0 0 0 1px var(--line-2);
+  pointer-events:none;
+  z-index:0;
+  transition:transform var(--m-tab) var(--ease-out),width var(--m-tab) var(--ease-out);
+}
+html[data-motion="reduced"] .etd-pageset-ink{transition:none}
+@media (prefers-reduced-motion:reduce){.etd-pageset-ink{transition:none}}
+
+/*  用后代限定 `.etd-top .etd-page-tab` 而不是裸 `.etd-page-tab`：
+   ui/canvas.css（在本文件**之后**加载）也写了 `.etd-page-tab:hover{box-shadow:var(--sh-1)}`
+   与 `.etd-page-tab.on{box-shadow:var(--sh-2)}`，同特异性 (0,2,0) 下它会赢 ——
+   于是下划线页签上会凭空长出两块阴影，正是本次要去掉的东西。
+   AGENTS.md 允许并推荐用**后代限定**压过基线（它禁止的是「同一个类名叠两遍」那种写法），
+   这里正是那个场景；等 canvas.css 里这三条被清掉后可以退回裸选择器。 */
+.etd-top .etd-page-tab{
+height:100%;
+display:inline-flex;
+align-items:center;
+padding:0 10px;
+/* 圆角**静态**取 --r-sm，hover / active 都不改它。
+    与交付说明里的「基线 0、hover 换 --r-sm」相反，这里刻意照 repo 铁律办：
+   AGENTS.md 写死"hover 态不许改 border-radius —— 圆角变化在 hover 时跳一下最刺眼"，
+   而且基线是 0、hover 是 8px 的话正好是最明显的那种跳（整个角从方变圆）。
+   折中：静态就给 --r-sm，于是 hover 只剩颜色 + 底色两处变化，
+   视觉上仍有"这一格被托起来"的反馈，却没有任何几何跳动。 */
+border-radius:var(--r-sm);
+font-size:var(--fs-12);
+font-weight:600;
+color:var(--ink-4);
+background:transparent;
+border:none;
+box-shadow:none;
+position:relative;
+z-index:1;
+white-space:nowrap;
+flex:0 0 auto;
+cursor:pointer;
+transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease);
+}
+.etd-top .etd-page-tab:hover{color:var(--ink-2);background:var(--surf-3);border-color:transparent;box-shadow:none;transform:none}
+.etd-top .etd-page-tab:active{transform:none}
+/* 当前屏：选中块由共享墨条画，页签自己只负责文字层级。
+   旧版是 accent 下划线；改成中性后与项目标签条一致 —— "选中"靠形状与填充，
+   强调色留给全窗口唯一的主动作（导出）。
+   缩进 8px：文字不要贴着选中块的内环。 */
+.etd-top .etd-page-tab.on{color:var(--ink);font-weight:700;background:transparent;box-shadow:none}
+.etd-top .etd-page-tab.on:hover{background:transparent;color:var(--ink)}
+/*  M5：选中页签的底块是**一条共享 .etd-pageset-ink**，靠 translateX 滑动（160ms），
+    不是每个页签各自一块 —— 那样切换是「这块消失、那块出现」的瞬移。
+    旧的 ::after 保留为 `display:none` 而不删：`layout-clip.test.ts` 按
+    「最后一个复合成分」定位它。 */
+.etd-top .etd-page-tab.on::after{display:none}
+
+.etd-btn{
+height:32px;
+padding:0 12px;
+font-size:var(--fs-12);
+font-weight:700;
+/* 控件圆角统一到 8px（--r-sm）：macOS 的按钮/分段/下拉都是圆角矩形，
+   药丸留给 chip / 徽标 / 状态点。 */
+border-radius:var(--r-sm);
+background:var(--surf);
+border:1px solid var(--line-2);
+color:var(--ink-2);
+/* 发丝影（alpha .05）按交付要求保留：它是"这是一个可按的东西"的最低成本提示，
+   不构成材质分层（真正的分层靠 rail 与浮层）。颜色已从纯黑换成中性黑 rgba(17,17,20,*)。 */
+box-shadow:0 1px 2px rgba(17,17,20,.05);
+transition:background var(--t) var(--ease),color var(--t) var(--ease),border-color var(--t) var(--ease),box-shadow var(--lift) var(--ease),transform var(--lift) var(--ease-spring);
+}
+.etd-btn:hover:not(:disabled){background:var(--surf-2);border-color:var(--line-3);color:var(--ink);transform:translateY(-1px);box-shadow:none}
+/*  hover **不能**给投影。`.etd-btn` 静止时只有 alpha .05 的发丝影（几乎隐形），
+   一旦 hover 升到 `--shd-panel-hi`（深色下 56% 纯黑 + 20px 模糊），顶栏按钮会在
+   指针划过时整排「跳出来」，与区 0「不浮」的定调直接冲突。
+   区 0 的反馈靠 `background` + `border-color` 两级已经足够。 */
+.etd-btn:active:not(:disabled){transform:translateY(0) scale(.97)}
+/* 唯一被允许保留投影的顶栏控件：它是强调动作，不是外壳表面（AGENTS.md 明文）。 */
+.etd-btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:800;box-shadow:var(--sh-2)}
+.etd-btn-primary:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover);box-shadow:var(--sh-3);transform:translateY(-1px)}
+.etd-btn-quiet{background:transparent;border-color:transparent;box-shadow:none;color:var(--ink-3)}
+.etd-btn-quiet:hover:not(:disabled){background:var(--surf-3);color:var(--ink);transform:none}
+
+/* 顶栏里的次级按钮（预览 / 保存 / 打开…）：macOS 工具栏按钮的形态 ——
+   平时无框无底，指针悬停才浮出一层，按压再深一档。
+   主按钮（导出）不受影响：它是全窗口唯一的实心强调，改了就没有「主动作」了。 */
+.etd-top .etd-btn:not(.etd-btn-primary){background:transparent;border-color:transparent;box-shadow:none;color:var(--ink-2)}
+.etd-top .etd-btn:not(.etd-btn-primary):hover:not(:disabled){background:var(--surf-3);border-color:transparent;color:var(--ink);transform:none}
+.etd-top .etd-btn:not(.etd-btn-primary):active:not(:disabled){background:var(--surf-4);transform:none}
+
+/* 微交互宿主契约（`src/components/FxBits.tsx` 的 FxSpark）：
+   火花覆盖层是 `position:absolute; inset:0`，必须有 relative 宿主才贴合。
+    这是加到既有外壳类上的**唯一**一条布局声明：不改盒模型、不产生层、
+   不影响 z-index，只给绝对定位的后代一个包含块 —— 而不加它微交互就是坏的。 */
+.etd-btn,.etd-iconbtn{position:relative}
+
+/* ============================================================================
+   纯图标按钮：次要动作的默认形态
+
+   为什么把带文字的次要按钮换成 28×28 的图标格：
+   顶栏一屏能放下的东西是有限的，而**文字标签是这里最贵的货币** ——
+   6 个 "Export / Preview / Open / Undo / Redo / Versions" 大约占掉 400px，
+   正好是页签条的地盘。改成图标后同一个宽度能多显示四五屏。
+   代价是"看不懂"，所以规则是：**只有能被一个词说清的动作才允许没有文字**
+   （撤销 = 转圈箭头，预览 = 播放）。而 Export 是唯一的主动作，留着文字。
+   ============================================================================ */
+.etd-top .etd-iconbtn{width:32px;height:32px}
+.etd-iconbtn{
+width:28px;height:28px;
+padding:0;
+display:inline-flex;
+align-items:center;
+justify-content:center;
+flex:0 0 auto;
+border-radius:var(--r-sm);
+background:transparent;
+border:1px solid transparent;
+color:var(--ink-3);
+cursor:pointer;
+/*  font-size:0 —— 28px 的方格由 padding + 文字共同撑开，
+   一旦某个图标按钮里漏了一个文本节点（快捷键后缀、残留的 "⋯" 字符），
+   字体会把盒子顶成 40px 并把整条栏挤歪。归零后文字不参与布局，
+   与 `.etd-rail button` 是同一套做法（那里同样是纯图标）。 */
+font-size:0;
+transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),transform var(--press) var(--ease-spring);
+}
+.etd-iconbtn:hover:not(:disabled){background:var(--surf-3);color:var(--ink)}
+.etd-iconbtn:active:not(:disabled){transform:scale(.94)}
+.etd-iconbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.etd-iconbtn:disabled{opacity:.3;cursor:default}
+/* 选中态：实心黑。注意这是"实心 --accent 名额"之一，
+   与 rail 指示块、导出主按钮共享同一份纪律（见上方页签条注释）。 */
+.etd-iconbtn.on{background:var(--accent);color:var(--accent-ink)}
+.etd-iconbtn.on:hover:not(:disabled){background:var(--accent-hover);color:var(--accent-ink)}
+
+/* ============================================================================
+   窄屏溢出菜单（`⋯`）：把两个低频动作从顶栏的宽度预算里挪走
+
+    为什么要它 —— 一条**功能性**理由，不是"省点地方"：
+     938px 视口下 start 区 222px + end 区 428px，中心只剩 115px，
+     而设备 `<select>` 自己就想要 137px —— 屏幕页签条被压成 **0px**，
+     用户**无法换屏**。`nowrap` 是纪律，页签条不能换行、不能被吃掉，
+     于是只能从两端抢空间：end 区里「版本历史」与「界面语言」是两个
+     使用频率最低的控件，收进 `⋯` 之后中心区多出约 150px，页签条恢复可滚动。
+
+    断点：**全仓唯一的 `1180px` 字面量就在上面那个 `.etd-btntext` 的 @media 块里**，
+     本节的显隐规则被合并进了**同一个块**（见「顶栏」一节里那条 @media），
+     没有第二个字面量、也没有 `min-width:1181px` 那条反向查询。
+     两件事必须同步：一个是"次要动作收成图标"，一个是"低频动作收进 `⋯`"，
+     不同步就会出现「文字没了、但 `⋯` 里也没有」这种两边都亏的中间态。
+     `Toolbar.tsx` 侧刻意**不写这个数字**（走 CSS 判宽度，不在 JS 里判）——
+     那条注释指回本节，CSS 的那条指回 `Toolbar.tsx` 的 `ofOpen` 注释。
+   ============================================================================ */
+
+/* 只在宽屏出现的入口（版本历史的图标按钮、语言 `<select>`）。
+   `display:none` 而不是不渲染：元素始终在 DOM 里，屏幕阅读器、`getByTitle`、
+   以及任何按属性查询它的代码拿到的都还是同一个节点 —— 窄屏时它只是不可见，
+   不存在"两个可访问名重复的版本按钮"（真要 JS 判宽度才会出现那个问题）。
+   宽屏是默认状态，所以这里给 `inline-flex`，收窄时由那条 @media 改成 `none`。 */
+.etd-overflow-wide{display:inline-flex}
+
+/* 容器只做定位锚点，不吃 flex 预算。`position:relative` 让菜单挂在触发器下方。
+   宽屏默认 `display:none`（`⋯` 在有空间时是纯噪声），
+   收窄时由那条 @media 打开 —— 于是"打开"只出现在**窄屏**那一侧，方向单一。 */
+.etd-overflow{position:relative;flex:0 0 auto;display:none}
+
+/* `⋯`（溢出菜单）：常驻一个极浅的底，让它"在这里"而不是"指针碰到才出现"。
+   没有底色的图标按钮在密集工具条里是不可发现的 —— 用户不会想到去 hover 它。 */
+.etd-overflow-btn{background:var(--surf-3);border-color:transparent}
+.etd-overflow-btn:hover:not(:disabled){background:var(--surf-4);color:var(--ink)}
+/*  这里把 `font-size` 从 0 恢复回来：`.etd-iconbtn` 的 `font-size:0` 是给
+   「漏进来的文本节点把 28px 方格撑歪」兜底的，而本按钮的图标**就是一个文本节点**
+   （U+22EF `⋯`）。LUCIDE 子集里没有 `ellipsis`/`more-horizontal`，用近似图标
+   只会语义不对（见 Toolbar.tsx 文件头）。`line-height:1` + flex 居中保证它落在方格正中。
+   hover 态**不改圆角、不改 background 以外的任何东西** —— 与全站纪律一致。 */
+.etd-overflow-btn{font-size:var(--fs-15);line-height:1;letter-spacing:var(--tr-meta)}
+/* 菜单开着时触发器保持"被按住"的观感：用户要能一眼看出 `⋯` 还没关。
+   底色用 --surf-4（hover 同级）而不是 --accent —— 顶栏的实心 --accent 名额
+   只有 rail 指示块与导出按钮两个（见「页签条」那段注释），这里不许占第三个。 */
+.etd-overflow-btn[aria-expanded="true"]{background:var(--surf-4);color:var(--ink)}
+.etd-overflow-btn[aria-expanded="true"]:hover{background:var(--surf-4);color:var(--ink)}
+
+/* 遮罩：只负责吃掉"点到别处"，**不可见也不带 backdrop-filter**。
+   景深纪律说"模糊只加在遮罩上、不加在卡片上"，前提是遮罩**看得见**（模态那种）。
+   一个两三条的下拉若给整屏加 blur，等于为一次语言切换把整个工作区糊掉 ——
+   一次全屏合成层的代价远大于收益。所以：卡片不糊，遮罩也不糊。 */
+.etd-overflow-scrim{position:fixed;inset:0;z-index:110;background:transparent}
+
+/* 菜单卡：zone-2 浮层。`--sh-4` + hairline 是 zone-2 的标准配置；
+   底色写 `var(--surf)` 实心而不是半透明 —— 半透明会让底下滚动的画布内容
+   透进菜单，读起来是糊的（顶栏去掉 82% 透明 + blur 就是同一个理由）。
+   宽度固定 200px：条目文案最长是"Version history" / "日本語"，给足一行。 */
+.etd-overflow-menu{
+ position:absolute;
+ top:calc(100% + var(--sp-2));
+ right:0;
+ z-index:111;
+ min-width:184px;
+ padding:var(--sp-1);
+ display:flex;
+ flex-direction:column;
+ gap:1px;
+ border-radius:var(--r-lg);
+ background:var(--surf);
+ border:1px solid var(--line-2);
+ box-shadow:var(--sh-4);
+ animation:etd-of-in var(--t-fast) var(--ease-out) both;
+}
+@keyframes etd-of-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+ .etd-overflow-menu{animation:none}
+ .etd-overflow-menu,.etd-overflow-item,.etd-overflow-lang{transition:none!important}
+ .etd-overflow-item:hover{transform:none!important}
+}
+
+/* 菜单条目：`role="menuitem"` / `role="menuitemradio"`，**原生 `<button>`** ——
+   天生可聚焦、可回车/空格触发，不需要自己造 tabindex 语义。
+   tabIndex=-1 是 ARIA 菜单模式的常规做法：菜单里只有一个"当前焦点项"，
+   焦点由 ↑↓ 在条目间移动（`Toolbar.tsx` 的 `onOverflowKey`），
+   Tab 则直接关掉菜单把焦点交还浏览器。 */
+.etd-overflow-item{
+ display:flex;
+ align-items:center;
+ gap:var(--sp-3);
+ width:100%;
+ height:30px;
+ padding:0 var(--sp-3);
+ border-radius:var(--r-sm);
+ background:transparent;
+ border:1px solid transparent;
+ color:var(--ink-2);
+ font-size:var(--fs-12);
+ font-weight:600;
+ text-align:left;
+ cursor:pointer;
+ transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease);
+}
+.etd-overflow-item:hover{background:var(--surf-3);color:var(--ink)}
+.etd-overflow-item>svg{flex:0 0 auto;color:var(--ink-3)}
+
+/* 分组标题（"界面语言"那一行）：不是可点的，只是一句说明。
+   刻意不给底色 —— 顶栏外壳的纪律是"一屏只有一处实心"，
+   这里再加一块底就会读成第二个分组按钮。 */
+.etd-overflow-head{
+ display:flex;
+ align-items:center;
+ gap:6px;
+ height:24px;
+ padding:0 var(--sp-3);
+ color:var(--ink-4);
+ font-size:var(--fs-11);
+ font-weight:700;
+ letter-spacing:var(--tr-eyebrow);
+ text-transform:uppercase;
+}
+.etd-overflow-head>svg{color:var(--ink-4)}
+
+/* 语言单选组：勾靠右（flex:1 的占位把它顶到行尾），
+   勾用 --ink 而不是 --accent —— 实心 --accent 的名额只留给 rail 与导出。 */
+.etd-overflow-lang>span:first-child{flex:1 1 auto}
+.etd-overflow-tick{flex:0 0 auto;color:var(--ink-2)}
+
+.etd-warnpill{
+font-size:var(--fs-11);
+font-weight:700;
+letter-spacing:var(--tr-label);
+padding:3px 10px;
+border-radius:var(--r-pill);
+background:var(--accent);
+color:var(--accent-ink);
+border:1px solid var(--accent);
+box-shadow:var(--sh-2);
+transition:transform var(--lift) var(--ease-spring),box-shadow var(--lift) var(--ease);
+}
+.etd-warnpill:hover{transform:translateY(-1px);box-shadow:var(--sh-3)}
+
+/* ============================================================================
+   状态栏：24px 的一条，钉在 `.etd-main` 下面
+
+   为什么要有它 —— 三条理由，都是"本来就有问题"而不是"锦上添花"：
+   1) **锚住画布**。顶栏、左侧 dock、右侧检视器都有明确的边界，
+      只有画布那一大片是浮在 `--ui-bg` 上的。加一条同色（--surf）的实体带，
+      画布就有了"我在一个容器里"的感觉，而不是飘着的。
+   2) **填掉那条死掉的 --ui-bg 带**。`.etd-main` 底部那 12px padding 之前
+      露出一整条最深的底色，是全屏唯一没有任何信息的地方 —— 空白本身是最贵的浪费。
+   3) **给 tabular-nums 一个常驻的展示位**。仓库早就决定数字要对齐
+      （--fs-11 的各种 sub / count 全带 font-variant-numeric:var(--tnum)），
+      但零散的表格数字没人看得见效果；状态栏是"数字就是这里的主角"的地方。
+   为什么是 24px：比 rail 按钮矮、比 `--fs-11` 的文字高一倍，
+   恰好读得清又不至于变成第二个顶栏。
+   ============================================================================ */
+.etd-status{
+flex:0 0 auto;
+display:flex;
+align-items:center;
+gap:var(--sp-5);
+height:var(--status-h);
+/*  rail 已停在状态栏上方（`bottom: var(--status-h)`），这里就不再左缩进 ——
+    留着会让状态栏第一列缩在空白里。Rail 与状态栏的边界写在 `.etd-rail` 注释里。 */
+padding:0 var(--pad-sec);
+background:var(--surf);
+border-top:1px solid var(--line);
+font-size:var(--fs-11);
+color:var(--ink-4);
+white-space:nowrap;
+overflow:hidden;
+}
+.etd-status-item{display:inline-flex;align-items:center;gap:5px;min-width:0;font-variant-numeric:var(--tnum)}
+.etd-status-val{color:var(--ink-2);font-weight:700}
+.etd-status-sep{width:1px;height:10px;background:var(--line-2);flex:0 0 auto}
+/* 把后半段推到最右：缩放 chip、页码这类"右对齐才读得懂"的东西需要它 */
+.etd-status-grow{flex:1 1 auto}
+/* 缩放 chip 之类可点的：与 `.etd-status-item` 同样的度量，
+   但带一层 hover 底色才暗示"能按"。18px 高比整条栏矮 6px，
+   所以焦点环（offset 1px）不会被栏边切掉。 */
+.etd-status-btn{
+display:inline-flex;
+align-items:center;
+gap:5px;
+min-width:0;
+height:18px;
+padding:0 5px;
+background:transparent;
+border:1px solid transparent;
+border-radius:var(--r-xs);
+color:var(--ink-3);
+cursor:pointer;
+font-size:var(--fs-11);
+font-weight:700;
+font-variant-numeric:var(--tnum);
+transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),transform var(--press) var(--ease-spring);
+}
+.etd-status-btn:hover{background:var(--surf-3);color:var(--ink)}
+.etd-status-btn:active{transform:scale(.94)}
+.etd-status-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* 主区左右与顶栏左右同在 12px 装订线上；上下也用同一个 12px，让画布底边到窗口底边
+   与左右留白视觉等重（原来上下 8px / 左右 8px 混在别处，底边明显比侧边"贴"）。 */
+.etd-main{padding:0 var(--pad-sec) var(--pad-sec);gap:0}
+
+/* rail 是 fixed 到视口的浮层：左边距跟主区同在 12px 装订线上，宽 --rail-w（令牌，不写字面量）。
+   左右 padding 各 6px 参与算式 —— 按钮宽与高亮块宽都从它派生（见下），别单独改这里。 */
+/*  `bottom` 必须是 `--status-h` 而不是 0。
+   rail 是 `position:fixed` 且**有背景色 + 边框 + 投影**，所以 `bottom:0` 时
+   它那张 48×24 的卡片会**实打实压住状态栏的左端** —— 不是「盒子相交」，
+   是状态栏那一小段被完全挡住（实测视口 1233px 下 48×24 全覆盖）。
+   让它停在状态栏**上方**，两件事一起解决：遮挡消失，
+   且状态栏不必再为了躲它而让左边距缩进。
+    24px 只有一个出处：`:root` 的 `--status-h`。这里写字面量就又变成第二份真相。 */
+/*  平面竖条，不是悬浮的大卡。
+ *
+ * 之前它是一张 --r-xl 的卡片（深色底 + 发丝边）悬在左侧，与右边的大卡两张近黑圆角平排。
+ * 那是启动器（现在所用的那套）明确不要的东西：启动器的 rail 是一条**平面竖条**
+ * （右侧一根发丝线，没有圆角卡片）。两套用同一套底色与边线，才算「同一个应用」。 */
+/* 左侧主导航 —— 与**启动页的 rail 同一套**：贴左缘的平面竖条 + 图标药丸 + 常驻文字。
+ *
+ * 之前是 48px 的纯图标条，文字只在 hover 时以浮标出现。和启动页并排时像两个应用：
+ * 那边是「88px、图标 56×32 药丸、文字常驻、左缘一根指示条」，这边是「48px、纯图标、
+ * 浮标文字」。同一个应用的两块主导航不该有两套语法，所以这里按启动页那套重做。
+ *
+ * 三条随之而来的算式（改 --rail-w 时一起动，别单改一个）：
+ *   rail 宽        = --rail-w
+ *   button 宽      = --rail-w - 8    （左右各 4px 留白）
+ *   图标药丸       = --rail-w - 24 × 30
+ * 后者从前者派生：72 → 药丸 48×30、按钮 64。启动页是 88/56×32/72 —— 同一套比例，
+ * 只是这里更窄：左 dock 还要放卡片，88 会让 760px 窗口的画布低于 150px 底线。
+ */
+.etd-rail{
+  position:fixed;left:0;top:var(--top-h);bottom:var(--status-h);z-index:60;
+  display:flex;flex-direction:column;align-items:center;
+  width:var(--rail-w);flex:0 0 var(--rail-w);
+  gap:2px;padding:8px 0;
+  border-radius:0;
+  background:var(--surf);
+  border:none;border-right:1px solid var(--line);
+  box-shadow:none;
+  /* 收起/展开时宽度过渡（dock 的宽度由 layout 控制，rail 自己不变，这里只兜底） */
+  transition:width var(--t-slow) var(--ease),border-color var(--t) var(--ease);
+}
+/* 选中指示条：贴 rail **左缘**的 3px 竖条，位置与高度由 Palette 量出来写内联。
+   与启动页那条同形 —— 视线横扫一次就知道「我在哪」。
+
+    过渡为什么是 top/height 而不是 transform：参考对象 skyline-launcher 的
+     `NavigationRail` 就是 top/height 0.28s。rail 只有 10 个按钮、指示条只有 3px，
+     逐帧 layout 的成本可以忽略（R5.2 担心的是 3802 条素材同时动的那种量级），
+     换来的是「按钮不等高时高度自己跟上」。 */
+.etd-rail-ind{
+  position:absolute;left:0;width:3px;
+  border-radius:0 var(--r-xs) var(--r-xs) 0;
+  background:var(--accent);
+  pointer-events:none;
+  opacity:0;
+  transition:top .28s cubic-bezier(.2,.8,.3,1),height .28s cubic-bezier(.2,.8,.3,1),opacity .15s var(--ease);
+}
+.etd-rail button{
+  position:relative;z-index:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;
+  width:calc(var(--rail-w) - 8px);
+  min-height:52px;
+  padding:4px 2px;
+  border:0;border-radius:var(--r-md);
+  background:transparent;
+  color:var(--ink-4);
+  font-family:inherit;font-size:var(--fs-12);line-height:1;
+  cursor:pointer;
+  transition:background var(--m-hover) var(--ease),color var(--m-hover) var(--ease),transform .25s cubic-bezier(.34,1.56,.64,1);
+}
+/* hover / 按下的弹性：skyline 是 scale(1.02) / scale(0.97)，回弹曲线一致 */
+.etd-rail button:hover{background:var(--accent-soft);color:var(--ink-3);transform:scale(1.02)}
+.etd-rail button:active{background:var(--accent-soft-2);transform:scale(.97)}
+.etd-rail-ico{
+  display:flex;align-items:center;justify-content:center;
+  width:calc(var(--rail-w) - 24px);height:30px;
+  border-radius:var(--r-md);
+  color:var(--ink-3);
+  transition:background var(--m-swap) var(--ease),color var(--m-swap) var(--ease);
+}
+.etd-rail button:hover .etd-rail-ico{color:var(--ink)}
+/*  `line-height` 不能是 1：这个盒子 `overflow:hidden`，而 1 的行高
+   **切得掉下行部**——中文的「部」、英文的 g/y/p 全被削平（用户报的「容器遮挡字体」）。
+   1.4 是 CJK 的安全下限；再给 2px 纵向内边距， ellipsis 才不会贴着字切。 */
+.etd-rail-cap{
+  max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:var(--fs-11);line-height:1.4;
+  padding:2px 0;
+  color:var(--ink-4);
+  transition:color var(--m-swap) var(--ease);
+}
+/* 选中：药丸填强调色，文字回到正色。
+    文字**不在**药丸里（药丸只有图标那么高），所以它要 --ink 而不是 --accent-ink ——
+   深色下 --accent 是白、--accent-ink 是近黑，用错就是黑字写在深底上。 */
+.etd-rail button.on{background:transparent;color:var(--ink)}
+.etd-rail button.on .etd-rail-ico{background:var(--accent);color:var(--accent-ink)}
+.etd-rail button.on .etd-rail-cap{color:var(--ink);font-weight:600}
+.etd-rail button.on:hover{background:transparent}
+.etd-rail button>svg{transition:transform var(--lift) var(--ease-spring)}
+.etd-rail button:hover>svg{transform:scale(1.08)}
+.etd-rail button.on>svg{transform:none}
+
+/* dock 让开 fixed 的 rail：左侧留白 = rail 宽 + 8px 呼吸（rail 在 12px 装订线上，
+   dock 也在 12px 上，所以 rail 右缘到卡片左缘正好 8px）。宽度数值归 layout.ts。
+    状态栏的 padding-left 用的是同一个算式 —— 改这里要一起改那边。 */
+.etd-dock{gap:var(--sp-2);min-height:0;overflow:hidden;align-items:stretch;flex:1 1 auto;padding-left:calc(var(--rail-w) + var(--sp-2))}
+.etd-dockbody{flex:1;min-width:0;min-height:0;overflow:hidden;display:flex;gap:var(--sp-2)}
+
+/* 收起左 dock：只留一条 rail（宽 --rail-w），大卡（dockbody）整张撤下。
+   收起宽度 = rail 宽 + 装订留白，和上面 padding-left 用的是同一套算式 ——
+   两处必须同源，否则收起后 rail 右边会多出一截空白，或者反过来被裁掉。 */
+/* -- M13 收起/展开的宽度过渡（2026-10）---------------------------------
+   改前收起是宽度**瞬变**（0 -> 240px 一帧完成），画布跟着跳一下。
+   现在给 width 一条 240ms 的过渡。
+    拖分隔条时必须**关掉**这个过渡，否则面板追不上指针（每次 move 都在
+      跟一个 240ms 的缓动赛跑，手感直接变成"拖不动"）。所以 Splitter 在拖拽期间
+      会挂 `body[data-dragging]`，下面那条规则把它关掉。
+    别用 `:has(.etd-splitter.on)` 代替：:has 不被支持时规则整条被丢弃，
+      过渡就会**在拖拽时留着** —— 那正好是最坏的结果。 */
+/* 应用图标：顶栏、关于页、窗口图标三处同源（都是 src-tauri/icons/icon.png）。
+   原来这里放的是字母 E，所以需要 font-size / font-weight / letter-spacing；
+   换成图之后那三项全是无意义的，留着只会让下一个人思而「它为什么还在」。 */
+.etd-logo-img{
+display:block;
+width:100%;
+height:100%;
+object-fit:cover;
+}
+
+.etd-pane{transition:width var(--m-dock) var(--ease-out)}
+body[data-dragging] .etd-pane{transition:none}
+html[data-motion="reduced"] .etd-pane{transition:none}
+
+.etd-pane.is-collapsed{width:calc(var(--rail-w) + var(--sp-2)) !important}
+.etd-pane.is-collapsed .etd-dock{padding-left:calc(var(--rail-w) + var(--sp-2))}
+.etd-pane.is-collapsed .etd-dockbody{display:none}
+
+/* 收起后 rail 的 hover 标签仍然能浮到画布上，不需要额外处理。
+   原因：`overflow:hidden` **不裁剪 `position:fixed` 的后代**（除非该祖先用
+   transform/filter 造出了包含块），而 rail 正是 fixed —— 见上面 .etd-rail 的注释。
+   所以刻意**不要**在这里把 rail 改成 sticky：那会丢掉它的 left/top/bottom 定位。 */
+
+/* 黑 rail 固定到视口（position:fixed + top 由 JS 量 dock 写回），不参与 dock 的高度计算 */
+
+/* 大卡 = 唯一滚动容器。flex:1 1 auto + min-height:0 + overflow-y:auto 三者必须同时在，
+   否则侧栏高度会随内容跳动。底部留 1 个模块（12px）作为滚动末端的呼吸，
+   顶部不加 padding —— 分区头是 sticky 且满幅的，加了 padding 头部就脱离装订线。 */
+.etd-sheet{
+flex:1 1 auto;
+min-height:0;
+min-width:0;
+display:flex;
+flex-direction:column;
+overflow-y:auto;
+overflow-x:hidden;
+padding-bottom:var(--pad-sec);
+background:var(--surf);
+border:1px solid var(--line);
+/* 圆角与边线都跟启动器对齐：--r-lg 20px + --line。
+   之前这里是 --r-xl 24px + --line-2，还外加一道只在真黑下生效的「上沿受光」 inset 高光（--edge-hi）  
+   那道高光是「极光」一类的细节的来源，而启动器里没有，两套界面并排时它就是那个「模糊」感的来源。
+   区 0 仍然无投影 —— 规矩没变。 */
+border-radius:var(--r-lg);
+box-shadow:none;
+scrollbar-width:none;
+-ms-overflow-style:none;
+transition:border-color var(--t) var(--ease);
+}
+.etd-sheet:hover{border-color:var(--line-3)}
+.etd-sheet:focus-within{border-color:var(--line-3)}
+.etd-sheet > *{flex:0 0 auto}
+.etd-sheet > *:last-child{flex:0 0 auto}
+
+.etd-sheet *{scrollbar-width:none;-ms-overflow-style:none}
+.etd-sheet *::-webkit-scrollbar{width:0;height:0;display:none}
+.etd-sheet *{scrollbar-color:transparent transparent}
+
+.etd-sheet [draggable="true"],.etd-sheet .etd-part,.etd-sheet .etd-animchip,.etd-sheet .etd-drop{transition:none}
+
+/* 分区间距 = --sec-gap（12px = 1 模块）。分隔线由 border-top 生成（组件里不写 border），
+   线两侧的 12px 留白 + 1px 线，构成"区块"而不是"一堆行"。 */
+.etd-sec{display:flex;flex-direction:column;padding-bottom:var(--sec-gap)}
+.etd-sec + .etd-sec{border-top:1px solid var(--line)}
+
+/* 分区头 = 视觉锚点。sticky 满幅、不透明，所以内容滚到下面是被"切"掉的而不是闪过去。
+   min-height 24px（2 个模块）+ 竖向 padding 0，靠 line-height 1.5×11px ≈ 17px 撑开余量。
+   底边那条 inset 白线是"切口"：没有它，滚过去的行会与蓝底黏成一片，看着像闪烁。 */
+.etd-sec-head{
+position:sticky;
+top:0;
+z-index:3;
+display:flex;
+align-items:center;
+gap:6px;
+min-height:24px;
+padding:0 var(--pad-sec);
+/* 分区头现在是一个**标签**，不是一根黑条。
+
+   改前是 `background:var(--accent)` 黑底白字，理由是"会话锚点"——
+   用户滚动时靠这条黑带知道自己在哪个分区。问题不是难看，是**黑带把纵向节奏切碎了**：
+   一屏 4 个分区就是 4 条 24px 高的黑块，黑块总面积比文字还多，
+   界面读起来是"一堆色块"而不是"一份清单"。
+
+   锚点改由 rail 承担（当前分区指示 + 分区名浮层，Phase 3 落地），
+   分区头退回它本来的职责：**说清楚下面这组是什么**。
+   做法是 Framer 那一套：与面板同色的底、11px 大写、发丝线、字重收到 700。
+
+    底色写 `var(--surf)` 而不是 `transparent`：sticky 元素一旦真透明，
+   下方行会从字里透出来（左侧 dock 一屏 20+ 行，滚动时非常明显）。
+   与面板同色 = 视觉上就是"透明底"，同时是不透的。 */
+background:var(--surf);
+color:var(--ink-4);
+font-size:var(--fs-11);
+/* 800 太重：标签是用来定位的，不是用来喊的。大写已提供足够区分度。 */
+font-weight:700;
+letter-spacing:var(--tr-eyebrow);
+line-height:1.5;
+text-transform:uppercase;
+border-bottom:1px solid var(--line);
+transition:color var(--t-fast) var(--ease);
+}
+/* hover 只改颜色。改前是 letter-spacing .07em → .085em，
+   那会让整行文字**重新排版并推移后续内容** —— 典型的"动到不该动的属性"。 */
+.etd-sec-head:hover{color:var(--ink-2)}
+.etd-sec-head > *{min-width:0}
+.etd-sec-head .etd-row-act{color:var(--ink-3);opacity:.75;min-width:22px;height:20px}
+.etd-sec-head .etd-row-act:hover{opacity:1;background:var(--surf-3)}
+
+/* 行间距靠 2px gap + 一条 inset 发丝线，而不是"每行一个边框"：
+   行项 36px（3 个模块）+ 2px 缝 = 每 38px 一行，正好是 rail 按钮 + 间隙的节拍。 */
+.etd-rows{display:flex;flex-direction:column;gap:2px}
+.etd-rows > * + *{box-shadow:inset 0 1px 0 var(--line)}
+
+.etd-row-item{
+display:flex;
+align-items:center;
+gap:var(--sp-4);
+/*  这里原来写的是字面量 `36px`，于是 `--row-h` 对整个左 dock **完全没有作用**
+   —— 改令牌的人不会想到还要回来改这一行，行高就成了第二份真相。
+   与其加注释提醒，不如让它真的从令牌读。 */
+min-height:var(--row-h);
+padding:0 var(--pad-sec) 0 10px;
+border-radius:var(--r-md);
+font-size:var(--fs-13);
+color:var(--ink-2);
+cursor:pointer;
+position:relative;
+transition:background var(--lift) var(--ease),color var(--lift) var(--ease),box-shadow var(--lift) var(--ease),transform var(--lift) var(--ease-spring);
+}
+.etd-row-item::before{
+content:"";
+position:absolute;
+left:0;top:0;bottom:0;
+width:2px;
+background:var(--accent);
+transform:scaleY(0);
+transform-origin:center;
+transition:transform var(--t) var(--ease-out);
+}
+.etd-row-item:hover{background:var(--accent-soft);color:var(--accent);box-shadow:inset 2px 0 0 var(--accent),0 1px 2px rgba(17,17,20,.10);transform:translateX(2px)}
+.etd-row-item:hover::before{transform:scaleY(1)}
+.etd-row-item.on{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent-line),0 1px 2px rgba(17,17,20,.12);font-weight:700}
+.etd-row-item.on::before{transform:scaleY(1);background:var(--accent)}
+.etd-row-item.on:hover{background:var(--accent-soft-2);color:var(--accent-press)}
+.etd-row-item.over{position:relative;background:var(--accent-soft-2);box-shadow:inset 0 0 0 2px var(--accent-line)}
+/* ── M15 拖拽落点插入线（2026-10 勾选清单）────────────────────────
+   改前落点提示只有一圈 inset 环 —— 它能说"落在这",但说不出"落在**这条的上边还是下边**"，
+   而图层重排恰恰只关心这个。现在补一条 2px 插入线，并用 `etd-insert-line`
+   让它**划开**（scaleX 0→1，110ms）而不是整条闪现 —— 划线是"插入"最贴切的隐喻。 */
+.etd-row-item.over::after{
+  content:"";
+  position:absolute;left:var(--pad-sec);right:var(--pad-sec);top:-1px;
+  height:2px;border-radius:2px;
+  background:var(--accent);
+  transform-origin:left center;
+  animation:etd-insert-line var(--m-insert) var(--ease-out) both;
+  pointer-events:none;
+}
+.etd-row-item.on.over{box-shadow:inset 0 0 0 2px var(--accent)}
+html[data-motion="reduced"] .etd-row-item.over::after{animation:none}
+@media (prefers-reduced-motion:reduce){.etd-row-item.over::after{animation:none}}
+.etd-row-item:active{background:var(--accent-soft-2);transform:translateX(2px) scale(.99)}
+
+.etd-row-item.dragging,
+.etd-row-item[data-dragging]{opacity:.45;background:var(--surf-2);box-shadow:none}
+.etd-row-item.dragging::before,
+.etd-row-item[data-dragging]::before{transform:scaleY(0)}
+.etd-sheet [draggable="true"].etd-row-item{transition:background var(--lift) var(--ease),color var(--lift) var(--ease)}
+
+/* 行图标格 24px → --r-xs 8px（半边 12 的一半，圆角不越界）。底色用 --line 同族的蓝黑，
+   在 surf 上实测 ≈ #EDF0F5，比纯黑 rgba 更贴新底色。 */
+.etd-row-ico{
+flex:0 0 auto;
+width:24px;
+height:24px;
+border-radius:var(--r-xs);
+background:rgba(17,17,20,.05);
+color:var(--ink-3);
+border:1px solid rgba(17,17,20,.055);
+transition:background var(--lift) var(--ease),color var(--lift) var(--ease),transform var(--lift) var(--ease-spring),border-color var(--lift) var(--ease);
+}
+.etd-row-ico svg{flex:0 0 auto;width:15px;height:15px}
+.etd-row-item:hover .etd-row-ico{background:var(--accent-soft-2);color:var(--accent);border-color:var(--accent-line);transform:scale(1.06)}
+.etd-row-item.on .etd-row-ico{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);transform:none}
+
+.etd-row-label{
+flex:1 1 auto;
+min-width:0;
+font-size:var(--fs-12);
+font-weight:600;
+letter-spacing:var(--tr-label);
+line-height:1.35;
+color:inherit;
+overflow:hidden;
+text-overflow:ellipsis;
+white-space:nowrap;
+transition:color var(--lift) var(--ease);
+}
+
+.etd-row-sub{
+flex:0 1 auto;
+min-width:0;
+max-width:42%;
+text-align:right;
+font-size:var(--fs-11);
+font-weight:500;
+letter-spacing:var(--tr-meta);
+color:var(--ink-4);
+font-variant-numeric:var(--tnum);
+overflow:hidden;
+text-overflow:ellipsis;
+white-space:nowrap;
+opacity:.85;
+transition:color var(--lift) var(--ease),opacity var(--lift) var(--ease);
+}
+.etd-row-item:hover .etd-row-sub{color:var(--ink-3);opacity:1}
+.etd-row-item.on .etd-row-sub{color:var(--accent);opacity:1}
+
+.etd-row-act{
+flex:0 0 auto;
+display:inline-flex;
+align-items:center;
+justify-content:center;
+min-width:24px;
+height:24px;
+padding:0 5px;
+border:none;
+border-radius:var(--r-sm);
+background:transparent;
+cursor:pointer;
+color:inherit;
+opacity:.38;
+transition:opacity var(--lift) var(--ease),background var(--lift) var(--ease),transform var(--press) var(--ease-spring),box-shadow var(--lift) var(--ease);
+}
+.etd-row-item:hover .etd-row-act,.etd-row-act:focus-visible,.etd-row-act.on{opacity:1}
+.etd-row-act:hover{opacity:1;background:rgba(17,17,20,.12);color:var(--accent);transform:translateY(-1px)}
+.etd-row-act:active{transform:scale(.9);background:rgba(17,17,20,.18)}
+.etd-row-act.on{background:rgba(17,17,20,.12);color:var(--accent)}
+.etd-row-item.on .etd-row-act{color:var(--accent)}
+.etd-row-item.on .etd-row-act:hover{background:var(--accent);color:var(--accent-ink);transform:translateY(-1px)}
+
+/*  收藏星标默认不显 —— 行尾是整行最贵的位置（本该放规格/数量），不留给低频动作。
+    **不能直接把 `.etd-row-act` 改成 opacity:0**：设置开关、主题面板、检查器
+    全都复用这个类，那会把功能一起藏起来 —— 所以星标单独挂 `.etd-row-fav`。
+    可达性：`:focus-visible` 显形；`@media (hover:none)` 常显（触屏没有 hover）。 */
+.etd-row-fav{opacity:0}
+.etd-row-item:hover .etd-row-fav,.etd-row-item:focus-within .etd-row-fav,.etd-row-fav:focus-visible,.etd-row-fav.on{opacity:1}
+.etd-row-fav.on{color:var(--accent)}
+@media (hover:none){.etd-row-fav{opacity:.38}}
+
+/* ── 图层行 ───────────────────────────────────────────────────────
+   1) **分组缩进 + 引导线**：`gid` 是既有字段，分组成员右移 12px + 1px 竖线，
+      树形读感靠留白与线，不画 ± 折叠器（AGENTS.md：分组一律全展开）。
+   2) **行尾动作默认隐藏**：每行 5 个动作按钮，常显会把「这一层是什么」挤没了；
+      hover / 选中 / 键盘聚焦显形。显隐与锁定**在生效时常显** ——
+      它们是「这一层为什么不听话」的唯一解释。 */
+       只作用 `.etd-layer-actions`，**不动** `.etd-row-act` ——
+        设置面板的开关复用后者，一起藏就把功能藏没了。 */
+.etd-row-item.is-grouped{padding-left:calc(var(--pad-sec) + 13px);position:relative}
+.etd-row-item.is-grouped::before{
+  content:"";position:absolute;top:0;bottom:0;left:calc(var(--pad-sec) + 5px);
+  width:1px;background:var(--line-2);pointer-events:none;
+}
+/* 行内操作条（锁定 / 分组 / 隐藏 / 删除 / 拖拽手柄）。
+ *
+ *  2026-10-18 修复：它原本只是 `opacity:0`，**仍然占布局**。dock 正文只有 ~191px，
+ * 5 个 20px 按钮 = 109px，于是 `.etd-row-label` 被挤到 **4px** —— 用户看到的是
+ * 「一排只剩图标的空行」，而截图里完全看不出哪里出了问题。
+ * 「不可见」不等于「不在流里」：要真正移出流，所以 `position:absolute` + 父行 `relative`。
+ * `background:inherit` 是必要的：hover 时操作条会盖住标签尾巴，不铺底色就会
+ * 看到标签从按钮底下透出来（`.etd-row-item:hover` 与它同时重算，取到同一个值）。 */
+.etd-sheet .etd-row-item{position:relative}
+.etd-sheet .etd-layer-actions{
+  position:absolute;
+  right:var(--pad-sec);
+  top:50%;
+  transform:translateY(-50%);
+  display:flex;
+  align-items:center;
+  gap:2px;
+  padding-left:var(--sp-5);
+  background:inherit;
+  border-radius:var(--r-md);
+  opacity:0;
+  transition:opacity var(--lift) var(--ease);
+}
+.etd-row-item:hover .etd-layer-actions,
+.etd-row-item.on .etd-layer-actions,
+.etd-row-item:focus-within .etd-layer-actions,
+.etd-layer-actions:focus-within{opacity:1}
+.etd-row-item.is-hidden .etd-layer-actions,
+.etd-row-item.is-locked .etd-layer-actions{opacity:1}
+/* 触屏没有 hover，操作条必须常驻 —— 而它现在压着标签，所以给它自己的底色，
+   不能再靠 `inherit`（那会取到行的常态底色，视觉上仍然像是「浮在空中」）。 */
+@media (hover:none){.etd-sheet .etd-layer-actions{opacity:1}}
+
+/* 本屏概览（图层面板底部）：填掉短列表下方的空白，见 Layers.tsx 顶部注释。
+   `margin-top:auto` 把它压到卡片底部（`.etd-sheet` 本来就是 flex column）——
+   列表短时读作"上方列表 + 底部概览"的刻意构图，而不是"内容没写完"；
+   列表长到溢出时 auto 外边距自动归零，不会把概览挤出可视区。 */
+.etd-layover{margin-top:auto}
+.etd-laystats{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--sp-2);padding:var(--sp-4) var(--pad-sec);
+}
+.etd-laystats>span{
+  display:flex;align-items:baseline;gap:var(--sp-2);
+  padding:var(--sp-2) var(--sp-3);
+  border:1px solid var(--line);border-radius:var(--r-md);
+  background:var(--surf-2);
+  font-size:var(--fs-11);color:var(--ink-4);
+}
+.etd-laystats>span>b{
+  font-size:var(--fs-15);font-weight:700;color:var(--ink);
+  font-variant-numeric:var(--tnum);line-height:1;
+}
+.etd-layshow{
+  display:block;width:calc(100% - var(--pad-sec) * 2);margin:0 var(--pad-sec) var(--sp-5);
+  height:28px;
+  border:1px solid var(--line-2);border-radius:var(--r-md);
+  background:var(--surf);color:var(--ink-3);
+  font-size:var(--fs-12);font-weight:600;cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-layshow:hover{background:var(--surf-3);color:var(--ink);border-color:var(--line-3)}
+
+.etd-row-item select,.etd-row-item input{
+flex:1 1 auto;
+min-width:0;
+height:26px;
+font-size:var(--fs-12);
+font-weight:600;
+padding:0 8px;
+border-radius:var(--r-sm);
+border:1px solid var(--line-2);
+background:var(--surf-2);
+color:var(--ink-2);
+transition:background var(--t) var(--ease),border-color var(--t) var(--ease),box-shadow var(--t) var(--ease);
+}
+.etd-row-item select:hover,.etd-row-item input:hover{border-color:var(--line-3);background:var(--surf)}
+.etd-row-item select:focus,.etd-row-item input:focus{background:var(--surf);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring);outline:none}
+.etd-row-item.on select,.etd-row-item.on input{border-color:var(--accent-line);background:var(--surf);color:var(--accent)}
+.etd-row-item.on select:focus,.etd-row-item.on input:focus{border-color:var(--accent);background:var(--surf);box-shadow:0 0 0 3px var(--accent-ring)}
+
+/* UI 预设（皮肤）按钮：做成卡片而不是发丝线分隔的表格。
+   之前是 gap:0 + border-left + border-radius:0，读起来像一行数据而不是四个选项，
+   而且标签与描述粘在一行分不开。 */
+/* 主题卡：`minmax(140px,1fr)` 而不是 `repeat(2,1fr)`。
+   dock 正文宽 ~180px，固定两列 = 每张 79px，中文标题（6 字 ≈ 66px）放不下 ——
+   `-webkit-line-clamp` 只在**竖向**给省略号，横向溢出就是硬切一刀。
+   `auto-fill` 让它跟着 dock 宽度走：窄时一列，把左栏拉宽就自动变两列。 */
+.etd-sheet .etd-themes{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--sp-3);padding:var(--sp-4) var(--pad-sec) var(--sp-5)}
+.etd-sheet .etd-theme{
+display:flex;
+flex-direction:column;
+align-items:stretch;
+gap:7px;
+border:1px solid var(--line-2);
+border-radius:var(--r-lg);
+background:var(--surf);
+padding:8px;
+text-align:left;
+font-size:var(--fs-12);
+font-weight:600;
+color:var(--ink-2);
+transition:background var(--lift) var(--ease),color var(--lift) var(--ease),box-shadow var(--lift) var(--ease),border-color var(--lift) var(--ease),transform var(--lift) var(--ease-spring);
+}
+.etd-sheet .etd-theme:hover{background:var(--surf);color:var(--accent);border-color:var(--accent-line);box-shadow:none;transform:translateY(-1px)}
+/*  hover/active **不冒影**。皮肤色块在左侧栏大卡里，属区 0；
+   原来两处都写 `var(--sh-2)`，深色下是 46% 纯黑 + 白环 ——
+   指针扫过四张色块时它们会一排排「浮起来」，正是「左侧栏看起来重叠」的观感来源。
+   抬起感已经有 `translateY(-1px)`，够了。 */
+.etd-sheet .etd-theme:active{transform:translateY(0) scale(.985);box-shadow:none}
+.etd-sheet .etd-theme.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);outline:none}
+.etd-sheet .etd-theme.on:hover{background:var(--accent-soft-2);color:var(--accent-press);border-color:var(--accent)}
+.etd-sheet .etd-theme.on:hover .etd-theme-desc{color:var(--accent-press)}
+
+/* 顶部材质带：一眼看出四套皮肤的差别，比读文字快得多 */
+.etd-theme-swatch{
+display:block;width:100%;height:30px;border-radius:var(--r-md);
+background:var(--surf-2);border:1px solid var(--line-2);position:relative;overflow:hidden;
+}
+/* 四张色板靠**材质**区分，不靠色相 —— 外壳是黑白的，彩色色板会打架。
+   glass = 半透明 + 内高光（透）· clay = 双向软影（浮）· mui = 近乎无影（平）· wild = 硬边撞色（硬）。 */
+.theme-glass .etd-theme-swatch{background:linear-gradient(140deg,#FFFFFF,rgba(255,255,255,.40));border-color:var(--line-2);box-shadow:inset 0 1px 0 rgba(255,255,255,.95)}
+.theme-clay .etd-theme-swatch{background:linear-gradient(145deg,#FCFCFD,#E6E6EA);border-color:transparent;box-shadow:4px 4px 9px rgba(17,17,20,.16),-4px -4px 9px rgba(255,255,255,.95)}
+.theme-mui .etd-theme-swatch{background:var(--surf);border-color:var(--line-2);box-shadow:0 1px 2px rgba(17,17,20,.16),0 2px 6px rgba(17,17,20,.1)}
+.theme-wild .etd-theme-swatch{background:#fff;border:2px solid var(--accent);box-shadow:3px 3px 0 var(--accent)}
+
+.etd-theme-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.etd-theme-name{font-size:var(--fs-12);font-weight:800;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.etd-theme-desc{font-size:var(--fs-11);font-weight:500;font-style:normal;line-height:1.3;color:var(--ink-4);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.etd-theme.on .etd-theme-desc{color:var(--accent);opacity:.9}
+
+@media (prefers-reduced-motion:reduce){.etd-sheet .etd-theme{transition:none}.etd-sheet .etd-theme:hover,.etd-sheet .etd-theme:active{transform:none}}
+
+.etd-chip,.etd-tab,.etd-tabsrow button{
+height:28px;
+padding:0 12px;
+gap:6px;
+font-size:var(--fs-12);
+font-weight:600;
+border-radius:var(--r-pill);
+background:var(--surf-2);
+border:1px solid var(--line-2);
+color:var(--ink-3);
+box-shadow:0 1px 2px rgba(17,17,20,.04);
+transition:background var(--t) var(--ease),color var(--t) var(--ease),border-color var(--t) var(--ease),box-shadow var(--lift) var(--ease),transform var(--lift) var(--ease-spring);
+}
+.etd-chip:hover,.etd-tab:hover,.etd-tabsrow button:hover{background:var(--surf);color:var(--ink);border-color:var(--line-3);transform:translateY(-1px);box-shadow:none}
+/*  同样是区 0 —— chip/tab 在顶栏与右栏 tab 条里，原来的 `var(--shd-panel)`
+   在深色下是 46% 纯黑 + 5% 白环，指针扫过一排 chip 时整排会「浮起来」。
+    `.etd-tabsrow button` 也在**模态内部**（导出面板的平台切换）复用，
+   那里属区 2、投影是合理的；现在统一去掉了投影 ——
+   宁可少一层，也不要让同一个类名在不同层里表现不一致。 */
+.etd-chip:active,.etd-tab:active,.etd-tabsrow button:active{transform:translateY(0) scale(.96)}
+.etd-chip.on,.etd-tab.on,.etd-tabsrow button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;box-shadow:var(--sh-2);transform:none}
+
+.etd-badge{
+display:inline-flex;
+align-items:center;
+justify-content:center;
+min-width:18px;
+height:18px;
+padding:0 6px;
+border-radius:var(--r-pill);
+background:rgba(17,17,20,.075);
+color:var(--ink-3);
+font-size:var(--fs-11);
+font-weight:800;
+line-height:1;
+letter-spacing:var(--tr-meta);
+font-variant-numeric:var(--tnum);
+transition:background var(--lift) var(--ease),color var(--lift) var(--ease);
+}
+.etd-row-item.on .etd-badge{background:var(--accent);color:var(--accent-ink)}
+.etd-badge.on{background:var(--accent);color:var(--accent-ink)}
+.etd-badge.solid{background:var(--accent);color:var(--accent-ink);box-shadow:var(--sh-1)}
+.etd-dot{width:6px;height:6px;border-radius:var(--r-pill);background:var(--accent);opacity:.32;transition:opacity var(--lift) var(--ease),background var(--lift) var(--ease)}
+.etd-row-item:hover .etd-dot,.etd-row-item.on .etd-dot{opacity:1}
+.etd-row-item.on .etd-dot{background:var(--accent)}
+
+.etd-sheet::-webkit-scrollbar,.etd-col::-webkit-scrollbar,.etd-dockbody::-webkit-scrollbar{width:0;height:0;display:none}
+.etd-sheet,.etd-col,.etd-dockbody{scrollbar-width:none;-ms-overflow-style:none}
+
+@media (prefers-reduced-motion:no-preference){
+.etd-splash{animation:etd-shell-in 260ms cubic-bezier(.32,.72,0,1) both}
+.etd-row-item.on{animation:etd-shell-sel 180ms cubic-bezier(.2,0,0,1) both}
+}
+@keyframes etd-shell-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes etd-shell-sel{from{box-shadow:0 0 0 0 rgba(17,17,20,0)}to{box-shadow:0 1px 2px rgba(17,17,20,.28)}}
+
+.etd-about{padding:var(--sp-5) var(--pad-sec) var(--sp-6);display:flex;flex-direction:column;gap:var(--sp-5)}
+.etd-about-hero{display:flex;align-items:center;gap:var(--sp-5)}
+.etd-about-mark{width:46px;height:46px;border-radius:var(--r-lg);background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:var(--fs-24);flex:0 0 auto}
+.etd-about-hero-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.etd-about-hero-txt b{font-size:var(--fs-15);font-weight:800;color:var(--ink)}
+.etd-about-hero-txt span{font-size:var(--fs-12);color:var(--ink-4)}
+.etd-about-desc{margin:0;font-size:var(--fs-12);line-height:1.75;color:var(--ink-2)}
+.etd-about-feats{display:flex;flex-direction:column}
+.etd-about-feat{display:flex;align-items:flex-start;gap:var(--sp-4);padding:7px 0;font-size:var(--fs-12);line-height:1.55;color:var(--ink-2)}
+.etd-about-feat + .etd-about-feat{border-top:1px solid var(--line)}
+.etd-about-feat-i{width:6px;height:6px;border-radius:var(--r-pill);background:var(--accent);flex:0 0 auto;margin-top:7px;transition:transform var(--lift) var(--ease-spring),box-shadow var(--lift) var(--ease)}
+.etd-about-privacy p{margin:0 0 var(--sp-4);font-size:var(--fs-12);line-height:1.7;color:var(--ink-2)}
+.etd-about-privacy ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.etd-about-privacy li{font-size:var(--fs-12);line-height:1.65;color:var(--ink-3)}
+.etd-about-author{display:flex;align-items:center;gap:var(--sp-5);margin-bottom:var(--sp-4)}
+.etd-about-avatar{width:38px;height:38px;border-radius:var(--r-pill);background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:var(--fs-17);flex:0 0 auto}
+.etd-about-author div{display:flex;flex-direction:column;gap:2px}
+.etd-about-author b{font-size:var(--fs-13);font-weight:800}
+.etd-about-author span{font-size:var(--fs-11);color:var(--ink-4)}
+.etd-about-meta{display:flex;gap:var(--sp-4);flex-wrap:wrap;margin-top:var(--sp-5);padding-top:var(--sp-4);border-top:1px solid var(--line);font-size:var(--fs-11);color:var(--ink-4);font-variant-numeric:var(--tnum)}
+
+/* 关于页的手感：能力行 hover 左移 + 蓝点亮起；头像与 logo 有呼吸感 */
+.etd-about-feat{transition:background var(--t-fast) var(--ease),transform var(--t-fast) var(--ease-spring),padding var(--t-fast) var(--ease)}
+.etd-about-feat:hover{background:var(--accent-soft);transform:translateX(3px);padding-left:var(--sp-3)}
+.etd-about-feat:hover .etd-about-feat-i{transform:scale(1.5);box-shadow:0 0 0 4px var(--accent-ring)}
+.etd-about-hero{transition:transform var(--t) var(--ease-spring)}
+.etd-about:hover .etd-about-mark{transform:rotate(-6deg) scale(1.04)}
+.etd-about-mark{transition:transform var(--t) var(--ease-spring),box-shadow var(--t) var(--ease)}
+.etd-about:hover .etd-about-mark{box-shadow:var(--sh-3)}
+.etd-about-privacy li{transition:color var(--t-fast) var(--ease)}
+.etd-about-privacy li:hover{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.etd-about-feat:hover{transform:none;padding-left:0}.etd-about:hover .etd-about-mark{transform:none}}
+.etd-rail-spacer{flex:1 1 auto;min-height:var(--sp-4)}
+
+/* rail 移动高亮块：在按钮下方滑动，跟随当前 tab（常驻可见，只有位置在动） */
+.etd-rail{position:fixed}
+/* rail 通知点：绝对定位浮在图标右上角。必须是 absolute —— 它在 button 的 flex
+   布局里，若留在流内会参与排版，在 gap:6px 下把图标往左挤半个 gap（实测 dx=-3px，
+   看起来就是"图标没居中"）。偏移收到 4px（1 个模块）：按钮从 36 收到 32 之后，
+   5px 会让蓝点贴到按钮右缘，看起来像"描边没对齐"。 */
+.etd-rail-dot{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:var(--r-pill);background:var(--accent);box-shadow:0 0 0 2px var(--surf);pointer-events:none;z-index:2}
+.etd-rail button{position:relative;z-index:1}
+.etd-rail button.pinned{margin-top:2px}
+.etd-rail button + button.pinned{margin-top:var(--sp-4)}
+/* 关于页独立成组，被弹性空隙顶到侧栏最底部 */
+.etd-rail-spacer + button{margin-top:var(--sp-3)}
+
+/* 切 tab 时内容卡做一次位移淡入，右侧检视器同步 */
+/* 切换分区：整块内容做一次位移淡入。keyed 容器保证**每次切 tab 都重播** ——
+   不 key 的话 React 复用同一个节点，动画只在首次挂载时跑一次。 */
+.etd-dock-swap{display:flex;flex:1 1 auto;min-width:0;min-height:0;animation:etd-pane-in 260ms var(--ease-out) both}
+.etd-pane-swap{animation:etd-pane-in 260ms var(--ease-out) both}
+@keyframes etd-pane-in{from{opacity:0;transform:translateX(-18px) scale(.985)}to{opacity:1;transform:none}}
+.etd-right{animation:etd-pane-in-r 260ms var(--ease-spring) both}
+/* 右栏顶部的三视图切换（组件设置 / 组件代码 / AI 提示词）。
+   原来是 `alignSelf:flex-start` 的**内容宽**药丸：220px 贴在 360px 的栏左侧，
+   右边空出 140px 一条 —— 面板顶部看起来像没对齐的浮动控件。
+   现在撑满并用等宽段（Apple 的 segmented control 就是这么用的），
+   栏顶变成一条明确的视图切换带，下面才是属性内容。 */
+.etd-rtabs{align-self:stretch;margin:4px var(--pad-sec) 0}
+.etd-rtabs button{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes etd-pane-in-r{from{opacity:0;transform:translateX(18px) scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.etd-rail-ind{transition:none}.etd-pane-swap,.etd-right,.etd-dock-swap{animation:none}}
+
+/* ============================================================================
+   品牌网格（75 家）：先看当前品牌 → 搜索/分类 → 卡片网格
+   品牌只改画布（doc.m3.brand），编辑器外壳恒定蓝，所以这一整块也只用既有令牌。
+   .etd-brand-grid 的网格数学归 inspector.css（品牌网格是 inspector 侧的密度问题），
+   这里只负责单张卡片与工具行。hover 一律只动 background / border-color /
+   box-shadow / transform，圆角静态不变。
+   ============================================================================ */
+.etd-brand-cmp{
+  margin:0 var(--pad-sec) 10px;
+  padding:8px 10px;
+  border-radius:var(--r-sm);
+  background:var(--surf-2);border:1px solid var(--line-2);
+  transition:background var(--t) var(--ease),border-color var(--t) var(--ease);
+}
+.etd-brand-cmp-side{display:flex;align-items:center;gap:var(--sp-3);min-width:0;font-size:var(--fs-11);color:var(--ink-2)}
+.etd-brand-cmp-side>span:first-child{flex:0 0 auto;font-weight:700;opacity:.7}
+.etd-brand-scope{
+  margin:var(--sp-3) 0 0;
+  font-size:var(--fs-11);line-height:1.45;
+  color:var(--ink-3);opacity:.68;
+}
+.etd-brand-dots{display:inline-flex;align-items:center;gap:var(--sp-1);min-width:0}
+/* 三色圆点：形状与尺寸在这里，颜色与描边由调用方按品牌给（浅色品牌底要自带边） */
+.etd-brand-dots i{
+  display:block;flex:0 0 auto;
+  width:9px;height:9px;border-radius:var(--r-pill);
+  transition:transform var(--lift) var(--ease-spring);
+}
+.etd-brand-dots b{font-size:var(--fs-11);font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.etd-brand-tools{padding:0 var(--pad-sec);display:flex;flex-direction:column;gap:var(--sp-3);min-width:0}
+.etd-brand-tools input{
+  width:100%;min-width:0;height:30px;
+  padding:0 var(--sp-4);
+  font-size:var(--fs-12);font-weight:600;
+  border-radius:var(--r-pill);
+  background:var(--surf-2);border:1px solid var(--line-2);
+  color:var(--ink-2);
+  transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
+}
+.etd-brand-tools input::placeholder{color:var(--ink-5);font-weight:500}
+.etd-brand-tools input:hover{border-color:var(--line-3);background:var(--surf)}
+.etd-brand-tools input:focus{background:var(--surf);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.etd-brand-tools input:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px}
+
+.etd-brand-cats{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+/* 24px 高 → --r-pill（远超半边，是刻意的药丸，与 .etd-chip 家族一致） */
+.etd-brand-cats .etd-chip{height:24px;padding:0 10px;font-size:var(--fs-11);font-weight:700}
+
+.etd-brand-card{
+  display:flex;flex-direction:column;align-items:stretch;
+  gap:var(--sp-1);padding:8px;
+  border-radius:var(--r-lg);
+  border:1px solid var(--line-2);
+  background:var(--surf-2);
+  transition:background var(--lift) var(--ease),border-color var(--lift) var(--ease),box-shadow var(--lift) var(--ease),transform var(--lift) var(--ease-spring);
+}
+.etd-brand-card:hover{
+  background:var(--surf);border-color:var(--accent-line);
+  box-shadow:var(--sh-2);transform:translateY(-1px);
+}
+.etd-brand-card:active{transform:translateY(0) scale(.99);box-shadow:none}
+.etd-brand-card.on{
+  background:var(--accent-soft);border-color:var(--accent);
+  box-shadow:inset 0 0 0 1px var(--accent);transform:none;
+}
+.etd-brand-card.on:hover{background:var(--accent-soft-2);border-color:var(--accent)}
+
+/*  品牌卡尾部的三色点默认不显：75 张卡 × 3 圆点铺满一列就是花斑，
+    行尾留给「是否选中」—— `.on` 时显形。
+    只作用于 `.etd-brand-card-main` 里那一个：`.etd-brand-dots` 还被
+    「当前品牌」对比条（`.etd-brand-cmp`）复用，那条**必须常显**。 */
+.etd-brand-card-main .etd-brand-dots{opacity:0;transition:opacity var(--lift) var(--ease)}
+.etd-brand-card:hover .etd-brand-card-main .etd-brand-dots,
+.etd-brand-card.on .etd-brand-card-main .etd-brand-dots,
+.etd-brand-card-main:focus-visible .etd-brand-dots{opacity:1}
+@media (hover:none){.etd-brand-card-main .etd-brand-dots{opacity:.85}}
+
+.etd-brand-card-main{
+  display:flex;align-items:center;gap:var(--sp-3);
+  width:100%;min-width:0;padding:0;
+  border:none;background:transparent;
+  text-align:left;cursor:pointer;
+  color:inherit;font:inherit;
+}
+.etd-brand-card-main:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm)}
+.etd-brand-card-main b{
+  flex:1 1 auto;min-width:0;
+  font-size:var(--fs-12);font-weight:700;letter-spacing:var(--tr-label);color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.etd-brand-card:hover .etd-brand-dots i{transform:scale(1.12)}
+
+.etd-brand-mark{
+  width:26px;height:26px;flex:0 0 auto;
+  border-radius:var(--r-sm);
+  display:inline-flex;align-items:center;justify-content:center;overflow:hidden;
+}
+.etd-brand-cat{
+  padding-left:33px;min-width:0;
+  font-size:var(--fs-10);font-weight:600;line-height:1.35;color:var(--ink-3);opacity:.6;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* 「该品牌的版式」：上分隔线 + 蓝字，是卡片里唯一的动作，所以留足点击区 */
+.etd-brand-tpl{
+  margin-top:var(--sp-1);
+  padding:4px 0 3px;
+  border:none;border-top:1px solid var(--line-2);
+  background:transparent;
+  font-size:var(--fs-11);font-weight:700;line-height:1.4;
+  color:var(--accent);text-align:left;cursor:pointer;
+  transition:color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
+}
+.etd-brand-tpl:hover:not(:disabled){color:var(--accent-press);box-shadow:inset 0 -1.5px 0 var(--accent-line)}
+.etd-brand-tpl:active:not(:disabled){color:var(--accent-hover)}
+.etd-brand-tpl:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.etd-brand-more{
+  margin:var(--sp-3) var(--pad-sec) 0;
+  padding:6px var(--sp-4);
+  /* 实高约 28px，短边一半是 14 —— --r-md 正好压线会退化成药丸，所以收一档 */
+  border-radius:var(--r-sm);
+  border:1px dashed var(--line-3);
+  background:var(--surf-2);color:var(--ink-2);
+  font-size:var(--fs-12);font-weight:700;
+  transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease),transform var(--press) var(--ease-spring);
+}
+.etd-brand-more:hover:not(:disabled){background:var(--accent-soft);border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.etd-brand-more:active:not(:disabled){background:var(--accent-soft-2);transform:translateY(0) scale(.99)}
+
+.etd-brand-reset{
+  margin:var(--sp-1) var(--pad-sec) var(--pad-sec);
+  padding:5px var(--sp-3);
+  border-radius:var(--r-sm);
+  border:1px solid transparent;background:transparent;
+  font-size:var(--fs-11);font-weight:600;color:var(--ink-3);
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease);
+}
+.etd-brand-reset:hover:not(:disabled){background:var(--accent-soft);color:var(--accent)}
+.etd-brand-reset:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+@media (prefers-reduced-motion:reduce){
+  .etd-brand-card,.etd-brand-dots i,.etd-brand-more{transition:none}
+  .etd-brand-card:hover,.etd-brand-card:active,.etd-brand-more:hover:not(:disabled),.etd-brand-more:active:not(:disabled){transform:none}
+  .etd-brand-dots i{transform:none!important}
+  .etd-brand-card:hover .etd-brand-dots i{transform:none!important}
+}
+
+/* ============================================================================
+   AI 引导：三步上手 → 厂商规模 → 没填 Key 时的「下一步」
+   ============================================================================ */
+.etd-ai-steps{
+  list-style:none;
+  margin:0 0 10px;padding:0 var(--pad-sec);
+  display:flex;flex-wrap:wrap;gap:var(--sp-3);
+  font-size:var(--fs-11);
+}
+.etd-ai-step{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 9px;
+  border-radius:var(--r-pill);
+  border:1px solid var(--line-2);
+  background:var(--surf-2);color:var(--ink-3);
+  font-weight:700;line-height:1.35;
+  transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease);
+}
+.etd-ai-step b{font-size:var(--fs-10);font-weight:800;opacity:.7;font-variant-numeric:var(--tnum)}
+.etd-ai-step.on,.etd-ai-step.done{
+  background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-press);
+}
+.etd-ai-vendorline{display:flex;align-items:center;gap:var(--sp-3);min-width:0}
+.etd-ai-vendorcount{
+  flex:0 0 auto;
+  font-size:var(--fs-10);font-weight:700;line-height:1.4;
+  color:var(--ink-3);opacity:.6;white-space:nowrap;
+}
+.etd-ai-vendorgroups{
+  display:flex;flex-wrap:wrap;gap:var(--sp-3);
+  margin-top:var(--sp-1);
+  font-size:var(--fs-10);line-height:1.4;color:var(--ink-3);opacity:.55;
+}
+.etd-ai-next{
+  padding:6px 9px;
+  border-radius:var(--r-sm);
+  background:var(--accent-soft);border:1px solid var(--accent-line);
+  font-size:var(--fs-11);line-height:1.5;font-weight:600;color:var(--accent-press);
+}
+
+/* ══ 标题栏外壳：两行（Toolbar + 项目标签）+ 一列（窗口控件）══
+   见 `Toolbar.tsx` 的 `Titlebar` 顶部注释画的那张图。
+
+   为什么窗口控件要独立成「一列」：它必须**永远贴在窗口右上角**，
+   位置与标签数量、标签宽度都无关。混在 Toolbar 的 end 区里时，
+   标签一变宽三个系统按钮就跟着漂，用户的肌肉记忆就废了。
+
+   为什么标签条单独一行：项目标签 224px 宽（opencode 的 w-56），
+   和 Toolbar 自己的 700px 抢同一行永远赢不了。给它整行，它才能保持宽度、
+   并在溢出时横向滚动。 */
+.etd-titlebar{
+  position:relative; /* 窗口控件改成绝对定位浮层，见 .etd-wincontrols */
+  display:flex;align-items:stretch;flex:0 0 auto;
+  /*  一整条「窗框材质」，不是两块拼起来的板。
+      macOS 的标题栏是 vibrancy（模糊背景）；这里**不用 backdrop-filter**：
+      区 0 纪律不允许外壳有材质分层，而且画布每滚动一帧都要重算一次合成。
+      改用**不透明底 + 顶部 4.5% 白色高光渐变 + 一条底部发丝线**表达同一件事 ——
+      它是一层材料，边缘收得住；两行共用这一份底，中间的色阶差随之消失。 */
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,0) 64%),
+    var(--surf);
+  border-bottom:1px solid var(--line);
+}
+.etd-titlebar-main{
+  flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
+}
+
+/* ══ 自定义窗口控件（Tauri，decorations:false）══
+   浏览器下 WindowControls 返回 null，所以这套样式在 dev 里是死代码 ——
+   那正是它该有的样子：不为不存在的控件留白。
+
+   拖动区用 data-tauri-drag-region="deep" 而不是自己实现：
+   Tauri 注入的脚本会自动让 button/input/select 阻断拖动，双击顶栏自动最大化，
+   自己写反而要重新踩一遍它已经处理好的那些坑。
+
+   ── 2026-11：方框 + 下方空条 ────────────────────────────────────────────
+   用户看到的是「右上角一个方框，方框下面还有一条空条」。三处叠加造成的：
+
+     1. 容器只有 `--top-h` 高，却自带 `border-left` + `border-bottom`
+        → 围出一个**只有半截标题栏高的方框**，底边横在标签行中间；
+     2. `.etd-titlebar-main` 留了 `padding-right:150px`，而控件只占上面 40px
+        → 标签行右侧多出一条 150px 宽的空白 `--surf-2`；
+     3. 控件宽 46px（三枚 138px）与预留 150px 对不上，方框右缘和空条右缘错开。
+
+   修法不是「把边框藏起来」，而是**让容器不再负责画面**：
+   分隔线本来就该由相邻两行自己的底色表达（工具栏 --surf / 标签行 --surf-2），
+   容器只负责命中区。于是
+
+     · 删掉 border-left / border-bottom（方框消失，方框是边框画的）；
+     · 宽度 46 → 44（与 44px 的工具栏行等高，"系统三键"读得出来）；
+     · 预留从 `.etd-titlebar-main` 挪到 `.etd-top`：只有工具栏那一行需要躲按钮，
+       标签行铺到窗口右缘 → 空条消失。
+*/
+.etd-wincontrols{
+  position:absolute;top:0;right:0;z-index:5;
+  display:flex;align-items:flex-start;
+  height:var(--top-h);
+  background:transparent;
+  flex:0 0 auto;
+}
+/* 132px = 3 × 44px。多出来的 6px（--sp-2）是最后一只工具栏按钮与「最小化」之间的呼吸。 */
+.etd-titlebar:has(> .etd-wincontrols) .etd-top{padding-right:calc(132px + var(--sp-2))}
+/* 高度钉 `--top-h`：命中区与工具栏那一行等高，图标才会与工具栏按钮同一条中线。 */
+.etd-winbtn{
+  display:flex;align-items:center;justify-content:center;
+  width:44px;height:var(--top-h);padding:0;
+  border:none;background:transparent;
+  color:var(--ink-3);
+  cursor:default;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease);
+}
+.etd-winbtn:hover{background:var(--surf-3);color:var(--ink)}
+.etd-winbtn:active{background:var(--surf-4)}
+/* 键盘走查时这三枚是仅有的「没有可见焦点就完全不知道在哪」的按钮 —— 描边内缩，
+   不撑破 40px 命中区。 */
+.etd-winbtn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* 关闭是唯一带语义色的：Windows 一贯如此，也是肌肉记忆所在。
+   取 Tailwind red-500/600，与参考项目一致；旧值 #C42B1C 是 Windows 11 的红，
+   在深色顶栏上偏暗，和参考并排时能看出是两种红。 */
+.etd-winbtn-close:hover{background:#EF4444;color:#FFFFFF}
+.etd-winbtn-close:active{background:#DC2626;color:#FFFFFF}
+html[data-motion="reduced"] .etd-winbtn{transition:none}
+@media (prefers-reduced-motion:reduce){.etd-winbtn{transition:none}}
+
+/* ============================================================================
+   首次引导（`.etd-onb*`）—— ClassIsland 式向导 + 聚光巡游
+   ============================================================================
+   层带：200 —— 压过灵感库浮层（98/99）、拖拽幽灵与所有 toast。
+
+   两条形态纪律：
+
+   1. **只动 transform / opacity / clip-path**（DESIGN_RULES R5.2）。说明卡的位移用
+      `translate3d`，聚光的洞用 `clip-path` 的 inset 插值 —— 都是合成层动画，
+      不产生一次 layout。改前用 left/top 过渡，卡片每帧都在重排。
+   2. **根节点 `pointer-events:none`**。遮罩靠 clip-path 挖洞：洞外的区域仍然吃掉点击，
+      洞里（被高亮那个按钮）必须还能点 —— 所以事件只在遮罩与卡片自身上打开。
+
+   参考对象是 ClassIsland 的欢迎向导（居中固定宽度、一页一件事、底部圆形图标按钮、
+   页间横向滑动 + 淡入）。这里多一段聚光巡游，因为「能用」在这份工具里等于
+   「知道东西在哪」。
+   ============================================================================ */
+.etd-onb{position:fixed;inset:0;z-index:200;pointer-events:none}
+/* 没有目标时的整屏压暗 */
+.etd-onb-scrim{
+  position:fixed;inset:0;
+  background:rgba(8,8,10,.66);
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+  pointer-events:none;
+}
+/* 拦点击：引导期间是模态的。它没有背景，压暗由下面的洞负责。 */
+.etd-onb-block{position:fixed;inset:0;pointer-events:auto}
+/* 聚光：盒子本身是**透明的洞**，压暗来自那个巨大的外阴影。
+   位置由 inline left/top/width/height 一次落到目标上；换目标时用 WAAPI 做 FLIP
+   （只动 transform），所以这里**不写 transition** —— 写了就会逐帧 layout。 */
+.etd-onb-hole{
+  position:fixed;
+  border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(8,8,10,.66);
+  outline:2px solid var(--accent);
+  outline-offset:0;
+  pointer-events:none;
+  transform-origin:0 0;
+}
+
+/* ── 向导卡（欢迎 / AI 配置 / 完成）──────────────────────────────── */
+.etd-onb-card{
+  position:fixed;left:50%;top:50%;
+  width:min(680px,calc(100vw - 48px));
+  max-height:min(86vh,760px);
+  display:flex;flex-direction:column;
+  transform:translate(-50%,-50%);
+  border:1px solid var(--line-2);border-radius:var(--r-xl);
+  background:var(--surf);box-shadow:var(--sh-4);
+  overflow:hidden;
+  pointer-events:auto;
+  animation:etd-onb-card-in var(--m-enter) var(--ease-out) both;
+}
+@keyframes etd-onb-card-in{
+  from{opacity:0;transform:translate(-50%,-50%) scale(.985)}
+  to{opacity:1;transform:translate(-50%,-50%) scale(1)}
+}
+.etd-onb-prog{flex:0 0 auto;height:2px;background:var(--surf-3);overflow:hidden}
+.etd-onb-prog i{
+  display:block;height:100%;
+  background:var(--accent);
+  transform-origin:0 50%;
+  transition:transform var(--m-tab) var(--ease);
+}
+.etd-onb-head{
+  display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);
+  flex:0 0 auto;
+  padding:var(--sp-5) var(--sp-7) 0;
+}
+.etd-onb-badge{
+  font-size:var(--fs-10);letter-spacing:var(--tr-label);text-transform:uppercase;
+  color:var(--ink-5);
+}
+.etd-onb-body{
+  flex:1 1 auto;min-height:0;overflow:auto;
+  padding:var(--sp-4) var(--sp-7) 0;
+}
+.etd-onb-foot{
+  display:flex;align-items:center;gap:var(--sp-3);
+  flex:0 0 auto;
+  padding:var(--sp-5) var(--sp-7) var(--sp-6);
+}
+.etd-onb-grow{flex:1 1 auto;min-width:0}
+
+/* 页间过渡：ClassIsland 的 PageSlide 是横向 300ms + CrossFade。
+   这里用 260ms（`--m-enter`）：超过 320ms 就轮到用户觉得慢了。 */
+/* ============================================================================
+   教学模式 · 换页动画（2026-10，参照 E://Skill//gsap-skills-main）
+   ============================================================================
+   从 gsap-core / gsap-timeline 两份 SKILL.md 里取的三条做法，用 CSS 落地
+   （不引 GSAP：这里只有「一段入场」，引一个动画库来跑 6 个元素不划算）：
+
+   1. **缓动用 expo.out**（`cubic-bezier(.16,1,.3,1)`）—— GSAP 的 `"expo.out"`
+      是最适合「从远处飞入并稳稳停住」的那条；比默认 power1.out 更有"落点感"。
+   2. **子元素错峰入场（stagger `each: 60ms`）** —— 整块一起淡入会显得糊；
+      标题先到、正文次之、按钮最后，视线自然被带着往下走。
+   3. **方向由 dir 决定**（前进从右、后退从左），位移 22px 而不是 14px：
+      22 在这个卡片宽度下刚好"看得见移动"又不显得飘。
+   ============================================================================ */
+.etd-onb-slide{animation:etd-onb-slide-next 420ms cubic-bezier(.16,1,.3,1) both}
+.etd-onb-slide.is-back{animation-name:etd-onb-slide-back}
+@keyframes etd-onb-slide-next{
+  from{opacity:0;transform:translateX(22px) scale(.985)}
+  to{opacity:1;transform:translateX(0) scale(1)}
+}
+@keyframes etd-onb-slide-back{
+  from{opacity:0;transform:translateX(-22px) scale(.985)}
+  to{opacity:1;transform:translateX(0) scale(1)}
+}
+/* 错峰：直接子元素按顺序延迟 60ms 递增（等价 GSAP 的 stagger each:0.06） */
+.etd-onb-slide>*{animation:etd-onb-rise 420ms cubic-bezier(.16,1,.3,1) both}
+.etd-onb-slide>*:nth-child(1){animation-delay:0ms}
+.etd-onb-slide>*:nth-child(2){animation-delay:60ms}
+.etd-onb-slide>*:nth-child(3){animation-delay:120ms}
+.etd-onb-slide>*:nth-child(4){animation-delay:180ms}
+.etd-onb-slide>*:nth-child(5){animation-delay:240ms}
+.etd-onb-slide>*:nth-child(n+6){animation-delay:300ms}
+@keyframes etd-onb-rise{
+  from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+/* 首屏的品牌区。没有 logo 资源，就用几何标 + 字标。 */
+.etd-onb-hero{
+  display:flex;flex-direction:column;align-items:center;gap:var(--sp-3);
+  padding:var(--sp-3) 0 var(--sp-5);
+}
+.etd-onb-mark{
+  display:grid;place-items:center;
+  width:60px;height:60px;
+  border-radius:18px;
+  background:var(--accent);color:var(--accent-ink);
+  box-shadow:var(--sh-2);
+  animation:etd-onb-mark-in var(--m-enter) var(--ease-spring) both;
+}
+@keyframes etd-onb-mark-in{
+  from{opacity:0;transform:scale(.82)}
+  to{opacity:1;transform:scale(1)}
+}
+.etd-onb-word{
+  font-size:var(--fs-20);font-weight:800;letter-spacing:-.02em;color:var(--ink);
+  animation:etd-onb-fade var(--m-enter) var(--ease-out) 70ms both;
+}
+@keyframes etd-onb-fade{
+  from{opacity:0;transform:translateY(4px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.etd-onb-card .etd-onb-slide>h2{
+  margin:0 0 var(--sp-3);
+  font-size:var(--fs-20);font-weight:700;letter-spacing:var(--tr-title);
+  color:var(--ink);text-align:center;
+}
+/* 居中的说明文字要限宽：680px 宽的一行中文读起来要来回摆头 */
+.etd-onb-card .etd-onb-slide>p{
+  max-width:460px;margin:0 auto var(--sp-5);
+  font-size:var(--fs-12);line-height:1.7;color:var(--ink-4);text-align:center;
+}
+.etd-onb-langs{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-2);margin-bottom:var(--sp-2)}
+.etd-onb-lang{
+  height:30px;padding:0 var(--sp-5);
+  border:1px solid var(--line-2);border-radius:var(--r-pill);
+  background:transparent;color:var(--ink-3);
+  font-family:inherit;font-size:var(--fs-11);cursor:pointer;
+  transition:background var(--m-hover) var(--ease),color var(--m-hover) var(--ease),border-color var(--m-hover) var(--ease);
+}
+.etd-onb-lang:hover{background:var(--surf-2)}
+.etd-onb-lang.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--ink);font-weight:700}
+/* 只留**一层**滚动：卡片 body 滚，配置块自己不再滚（嵌套滚动条会让人不知道该滚哪个） */
+.etd-onb-config{
+  margin-bottom:var(--sp-4);
+  border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:var(--sp-4);
+  background:var(--surf-2);
+}
+/* 完成页的三条回顾。序号走 CSS counter —— 四种语言里数字排版各不相同 */
+.etd-onb-recap{
+  max-width:460px;margin:0 auto;padding:0;list-style:none;
+  display:grid;gap:var(--sp-3);
+  counter-reset:onbrecap;
+}
+.etd-onb-recap li{
+  display:flex;align-items:flex-start;gap:var(--sp-3);
+  font-size:var(--fs-12);line-height:1.6;color:var(--ink-3);
+  counter-increment:onbrecap;
+}
+.etd-onb-recap li::before{
+  content:counter(onbrecap);
+  flex:0 0 auto;width:18px;height:18px;margin-top:1px;
+  display:grid;place-items:center;
+  border-radius:var(--r-pill);
+  background:var(--accent-soft);color:var(--ink-3);
+  font-size:var(--fs-10);font-weight:700;
+}
+
+/* ── 按钮 ──────────────────────────────────────────────────────── */
+.etd-onb-primary{
+  display:inline-flex;align-items:center;gap:6px;
+  height:34px;padding:0 var(--sp-6);
+  border:1px solid transparent;border-radius:var(--r-pill);
+  background:var(--accent);color:var(--accent-ink);
+  font-family:inherit;font-size:var(--fs-12);font-weight:700;
+  cursor:pointer;
+  transition:background var(--m-hover) var(--ease),transform var(--m-press) var(--ease-spring);
+}
+.etd-onb-primary:hover{background:var(--accent-hover)}
+.etd-onb-primary:active{transform:scale(.97)}
+.etd-onb-primary:focus-visible{outline:2px solid var(--accent-line);outline-offset:2px}
+.etd-onb-ghost{
+  height:34px;padding:0 var(--sp-5);
+  border:1px solid var(--line-2);border-radius:var(--r-pill);
+  background:transparent;color:var(--ink-3);
+  font-family:inherit;font-size:var(--fs-12);cursor:pointer;
+  transition:background var(--m-hover) var(--ease),color var(--m-hover) var(--ease);
+}
+.etd-onb-ghost:hover{background:var(--surf-2);color:var(--ink)}
+.etd-onb-skip{
+  border:0;background:transparent;color:var(--ink-4);
+  font-family:inherit;font-size:var(--fs-11);cursor:pointer;text-decoration:underline;
+}
+.etd-onb-skip:hover{color:var(--ink)}
+/* 圆形图标按钮：ClassIsland 的上一页 / 下一页 / 完成就是这个形状 */
+.etd-onb-round{
+  display:grid;place-items:center;
+  width:30px;height:30px;padding:0;
+  border:1px solid var(--line-2);border-radius:var(--r-pill);
+  background:var(--surf-2);color:var(--ink-3);
+  cursor:pointer;
+  transition:background var(--m-hover) var(--ease),color var(--m-hover) var(--ease),border-color var(--m-hover) var(--ease),transform var(--m-press) var(--ease-spring);
+}
+.etd-onb-round:hover{background:var(--surf-3);color:var(--ink)}
+.etd-onb-round:active{transform:scale(.94)}
+.etd-onb-round:focus-visible{outline:2px solid var(--accent-line);outline-offset:2px}
+.etd-onb-round.is-accent{background:var(--accent);border-color:transparent;color:var(--accent-ink)}
+.etd-onb-round.is-accent:hover{background:var(--accent-hover);color:var(--accent-ink)}
+
+/* ── 巡游说明卡 ────────────────────────────────────────────────── */
+.etd-onb-tip{
+  position:fixed;left:0;top:0;
+  padding:var(--sp-4) var(--sp-4) var(--sp-3);
+  border:1px solid var(--line-2);border-radius:var(--r-lg);
+  background:var(--surf);box-shadow:var(--sh-4);
+  pointer-events:auto;
+  /* 位置只靠 transform：换一步是「滑」过去的，不是跳过去的 */
+  transition:transform var(--m-enter) var(--ease-out);
+  animation:etd-onb-tip-in var(--m-swap) var(--ease-out) both;
+}
+/* 只淡入、不碰 transform —— 否则 keyframes 会盖掉上面那条位移过渡 */
+@keyframes etd-onb-tip-in{from{opacity:0}to{opacity:1}}
+.etd-onb-tip-head{display:flex;align-items:center;gap:var(--sp-3);margin-bottom:var(--sp-3)}
+.etd-onb-count{
+  flex:0 0 auto;
+  font-size:9.5px;letter-spacing:var(--tr-label);color:var(--ink-5);
+  font-variant-numeric:tabular-nums;
+}
+.etd-onb-dots{display:flex;flex:1 1 auto;align-items:center;justify-content:center;gap:4px}
+.etd-onb-dot{
+  width:5px;height:5px;border-radius:var(--r-pill);
+  background:var(--line-3);
+  transition:background var(--m-hover) var(--ease),transform var(--m-hover) var(--ease);
+}
+.etd-onb-dot.done{background:var(--accent-line)}
+.etd-onb-dot.on{background:var(--accent);transform:scale(1.6)}
+.etd-onb-tip b{display:block;font-size:var(--fs-13);color:var(--ink);margin-bottom:var(--sp-2)}
+.etd-onb-tip p{margin:0 0 var(--sp-4);font-size:var(--fs-11);line-height:1.65;color:var(--ink-4)}
+.etd-onb-nav{display:flex;align-items:center;gap:var(--sp-2)}
+/* 小尖角：一个旋转 45° 的方块，只留朝向目标那两条边 */
+.etd-onb-caret{
+  position:absolute;width:10px;height:10px;
+  background:var(--surf);border:0 solid var(--line-2);
+  transform:rotate(45deg);
+}
+.etd-onb-tip[data-side="right"] .etd-onb-caret{left:-6px;border-left-width:1px;border-bottom-width:1px}
+.etd-onb-tip[data-side="left"] .etd-onb-caret{right:-6px;border-right-width:1px;border-top-width:1px}
+.etd-onb-tip[data-side="bottom"] .etd-onb-caret{top:-6px;border-left-width:1px;border-top-width:1px}
+.etd-onb-tip[data-side="top"] .etd-onb-caret{bottom:-6px;border-right-width:1px;border-bottom-width:1px}
+
+/* ── 动效降级：逐项关，不做 blanket kill（R5.3）──────────────────── */
+@media (prefers-reduced-motion:reduce){
+  .etd-onb-tip{transition:none}
+  .etd-onb-tip,.etd-onb-card,.etd-onb-mark,.etd-onb-word,.etd-onb-slide{animation:none}
+  .etd-onb-dot,.etd-onb-prog i{transition:none}
+}
+html[data-motion="reduced"] .etd-onb-tip{transition:none}
+html[data-motion="reduced"] .etd-onb-tip,
+html[data-motion="reduced"] .etd-onb-card,
+html[data-motion="reduced"] .etd-onb-mark,
+html[data-motion="reduced"] .etd-onb-word,
+html[data-motion="reduced"] .etd-onb-slide{animation:none}
+html[data-motion="reduced"] .etd-onb-dot,
+html[data-motion="reduced"] .etd-onb-prog i{transition:none}
+
+/* 教学页的应用标记：真实图标，圆角与 30px 尺寸跟原几何标一致 */
+.etd-onb-mark-img{
+  display:block;
+  width:30px;height:30px;
+  border-radius:8px;
+  object-fit:cover;
+}
+
+/* ============================================================================
+   启动动画覆盖层（`.etd-startup*`）
+   ============================================================================
+   全屏 fixed、z-index 最高；背景单独一层，T 时刻只淡出它 —— 浮动图标继续
+   在顶层移动到侧栏 logo。中央舞台是 hello 的裁切区域（overflow:hidden）。
+   所有位移用 transform，不碰 top/left。
+   ============================================================================ */
+/*  根层**不能**有背景：不透明背景由 `.etd-startup-bg` 单独承担并在 T 时刻淡出。
+   根层若也写 background，它会永远盖住底下的启动页 —— 症状是「图标在动，但界面全黑」。 */
+.etd-startup{
+  position:fixed;inset:0;z-index:500;
+  overflow:hidden;
+  pointer-events:auto;
+}
+.etd-startup-bg{
+  position:absolute;inset:0;
+  background:var(--ui-bg);
+  transition:opacity 350ms var(--ease-out);
+}
+.etd-startup[data-revealed] .etd-startup-bg{opacity:0}
+
+.etd-startup-stage{
+  position:absolute;left:50%;top:50%;
+  width:min(72vw,960px);height:min(38vh,360px);
+  transform:translate(-50%,-50%);
+  overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+}
+.etd-startup-hello{
+  width:100%;height:100%;
+  display:flex;align-items:center;justify-content:center;
+}
+/* 光学尺寸：hello 只占舞台的 80%。100% 时字会顶满舞台、上下沿贴边，
+   视觉重心太"满"；按 Apple 光学设计的做法留出呼吸空间，字浮在舞台正中。
+   等比缩放（盒子纵横比不变），光学中心不动，只变小。 */
+.etd-hello-svg{width:60%;height:60%;display:block;overflow:visible}
+/* 手写 hello：**字形是参考图的填充轮廓**（1:1，连环的空心与粗细变化都是原图的），
+   **生长靠一条沿真实笔迹中心线推进的 mask**（mask 的笔尖走过的区域才显形）。
+   这与「斜向遮罩」的区别：斜向遮罩是一条斜线扫过（笔尖不在字上），
+   这里是笔尖严格沿原图每一笔的轨迹走，连自交、回头、收笔都跟着原图。
+
+   书写：**恒定笔速**（每笔时长 ∝ 笔迹长度），背靠背连续推进，只在真提笔处
+   （相邻两笔端点距离大）留一小段停顿；写完保持 300ms，然后**倒放同一条时间轴**
+   —— 逆序收笔，笔尖沿来路往回退，字被「吸回」笔尖。 */
+.etd-hello-shape{
+  fill:#fff;
+  stroke:none;
+  /* 曾经有 drop-shadow 外发光；每帧 mask 变化都要重跑一次模糊，书写期间掉帧
+     的元凶。10% alpha 的白晕在 #050507 上几乎不可见，删了换帧率。 */
+}
+/* mask 里的笔尖线：只负责「揭示到哪」，宽度按内联 strokeWidth 给 */
+.etd-hello-stroke{
+  fill:none;
+  stroke:#fff;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-dasharray:1;
+  stroke-dashoffset:1;
+}
+.etd-startup[data-hello-phase="write"] .etd-hello-stroke{
+  animation:etd-hello-grow var(--hl-dur,560ms) var(--hl-ease,linear) both;
+  animation-delay:var(--hl-delay,0ms);
+}
+.etd-startup[data-hello-phase="erase"] .etd-hello-stroke{
+  animation:etd-hello-ungrow var(--hl-xdur,200ms) var(--hl-xease,linear) both;
+  animation-delay:var(--hl-xdelay,0ms);
+}
+@keyframes etd-hello-grow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes etd-hello-ungrow{from{stroke-dashoffset:0}to{stroke-dashoffset:1}}
+/*  退场**不降级**（`prefers-reduced-motion` 与 `data-motion="reduced"` 都不动它）。
+ *
+ * 理由：退场不是装饰性动效，而是**书写那支笔离纸**——它是同一次手势的收尾，
+ * 「字被吸回笔尖」正是这个手势要传达的信息。降级成淡出会把语义抹掉，
+ * 而且实测是**直接消失**（见下），等于这个阶段根本没发生。
+ *
+ * 曾经的降级写法有个硬伤：它取的是**逐笔的 `--hl-xdur`**（9–101ms，最短那笔
+ * 只有 9ms）→ 淡出快到看不见，等于「字凭空消失」。
+ * 真要降级，也只能降成**看得见的**慢速版本，不能降成 9ms。
+ *
+ * 同理，书写也不降级：书写是这块屏的全部内容（它替代了进度条），
+ * 砍掉就只剩两秒空白。 */
+
+.etd-startup-iconwrap{
+  position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);
+}
+.etd-startup-icon{
+  display:block;
+  width:clamp(96px,12vw,180px);height:clamp(96px,12vw,180px);
+  border-radius:22.5%;
+  background:var(--surf-3);
+  border:1px solid var(--line-2);
+  object-fit:cover;
+  will-change:transform;
+}
+.etd-startup[data-stage="icon"] .etd-startup-icon{
+  animation:etd-startup-icon-in 700ms cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes etd-startup-icon-in{
+  from{opacity:0;transform:translateY(-32px) scale(.92)}
+  to{opacity:1;transform:none}
+}

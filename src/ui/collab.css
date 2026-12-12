@@ -1,0 +1,467 @@
+/* ================================================================
+ * 局域网协作卡片 —— **本文件拥有 `.etd-collab*` 前缀**
+ * （AGENTS.md 样式归属表里的一行；已登记进四处硬编码清单：
+ *   scripts/check-css-vars.mjs / check-css-ownership.mjs /
+ *   check-css-specificity.mjs / src/depth.test.ts，
+ *   以及 check-css-imported.mjs —— 最后那个是 2026-10-18 补的，
+ *   因为「文件存在但没人 import」这件事前四个守卫都看不见）
+ *
+ * ## 景深：区 0 外壳（DESIGN_RULES R3.1）
+ * 它是**左侧栏的一个分区**，与设置面板同级 —— 不是浮在画布之上的东西，
+ * 所以**不投影、不描边成卡片**：外壳那层的顶栏 / dock / 面板一律无投影。
+ *
+ * ## 圆角（R4.1）：两族不混
+ *   控制族 `--r-md`（8px）：按钮 / 输入 / 下拉 / 徽标（控件锚点 8px）
+ *   `--r-lg`：房间行（列表项族）
+ * hover 态一律**不改**圆角。
+ *
+ * ## 动效（R5.1–R5.3）
+ * 只动 `background` / `color` / `border-color` / `transform` / `opacity`。
+ * 搜索中的扫光复用基线的 `.etd-anim-shimmer`（`styles.css` 里已有 @keyframes
+ * 与它的两套降级），这里不另造一个。
+ * 文件末尾的 `html[data-motion="reduced"]` 逐项降级本文件声明的 transition，
+ * 不写 blanket 通配。
+ * ================================================================ */
+
+/* ── 卡片容器：左侧栏的一个分区（不是浮层） ──────────────────────────
+ *
+ *  它**曾经**是 `position:fixed; right:24px; bottom:24px` 的右下角小浮层。
+ * 那是错的：开房间 / 看成员 / 改角色都发生在「我正在改这个工程」的语境里，
+ * 而一块飘在画布右下角的小卡没有这个上下文 —— 它盖住画布、抢走注意力，
+ * 还和右下角的删除按钮叠在一起。
+ *
+ * 现在它是左侧栏里的一张卡（与设置面板同级）：与左栏同宽、同滚动、同关闭逻辑。
+ * 所以**没有** fixed / z-index / 外边距 —— 那些属于浮层，而它不是浮层。
+ */
+.etd-collab{
+  display:flex;
+  flex-direction:column;
+  flex:1;
+  min-height:0;
+  /* 见 ai.css 同名注释：flex 子项默认 `min-width:auto`，缺 `min-width:0` 会让
+     卡片按 min-content 撑开、从 dock 里溢出去压在画布上。 */
+  min-width:0;
+  background:var(--surf);
+  color:var(--ink);
+  overflow:hidden;
+}
+
+/* ── 标题行 ─────────────────────────────────────────────────────── */
+.etd-collab-head{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:var(--sp-3);
+  height:44px;
+  padding:0 var(--sp-5);
+  border-bottom:1px solid var(--line);
+}
+.etd-collab-title{
+  font-size:var(--fs-13);
+  font-weight:700;
+  letter-spacing:var(--tr-title);
+  color:var(--ink);
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+/* 角色徽标：三档色，一眼看懂谁能动什么 */
+.etd-collab-role{
+  flex:0 0 auto;
+  padding:2px 8px;
+  border-radius:var(--r-pill);
+  border:1px solid var(--line-2);
+  background:var(--surf-2);
+  color:var(--ink-3);
+  font-size:var(--fs-10);
+  font-weight:700;
+  letter-spacing:var(--tr-meta);
+  text-transform:uppercase;
+}
+.etd-collab-role[data-role="owner"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.etd-collab-role[data-role="editor"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--ink-2)}
+.etd-collab-role[data-role="viewer"]{background:transparent;border-color:var(--line);color:var(--ink-5)}
+
+.etd-collab-close{
+  margin-left:auto;
+  flex:0 0 auto;
+  height:26px;
+  padding:0 10px;
+  background:transparent;
+  border:1px solid var(--line-2);
+  border-radius:var(--r-md);
+  color:var(--ink-3);
+  font-size:var(--fs-11);
+  font-weight:600;
+  cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-collab-close:hover{background:var(--surf-2);color:var(--ink);border-color:var(--line-3)}
+.etd-collab-close:focus-visible{outline:2px solid var(--accent-ring);outline-offset:2px}
+
+/* ── 体 ─────────────────────────────────────────────────────────── */
+.etd-collab-body{
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-5);
+  padding:var(--sp-5);
+}
+
+.etd-collab-h{
+  margin:0;
+  font-size:var(--fs-11);
+  font-weight:700;
+  letter-spacing:var(--tr-eyebrow);
+  text-transform:uppercase;
+  color:var(--ink-4);
+}
+.etd-collab-note{margin:0;font-size:var(--fs-11);color:var(--ink-3)}
+.etd-collab-empty{margin:0;font-size:var(--fs-11);color:var(--ink-5)}
+.etd-collab-err{
+  margin:0;
+  padding:var(--sp-2) var(--sp-3);
+  border:1px solid var(--accent-line);
+  border-radius:var(--r-md);
+  background:var(--accent-soft);
+  color:var(--ink);
+  font-size:var(--fs-12);
+}
+
+/* ── 表单 ───────────────────────────────────────────────────────── */
+.etd-collab-form{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-3);
+}
+.etd-collab-field{display:flex;flex-direction:column;gap:var(--sp-1)}
+.etd-collab-label{
+  font-size:var(--fs-11);
+  font-weight:600;
+  color:var(--ink-4);
+}
+.etd-collab-inp{
+  height:30px;
+  padding:0 var(--sp-3);
+  background:var(--surf-2);
+  border:1px solid var(--line);
+  border-radius:var(--r-md);
+  color:var(--ink);
+  font-size:var(--fs-12);
+  font-family:inherit;
+  transition:border-color var(--t) var(--ease),background var(--t) var(--ease);
+}
+.etd-collab-inp::placeholder{color:var(--ink-5)}
+.etd-collab-inp:hover{border-color:var(--line-2)}
+.etd-collab-inp:focus-visible{outline:none;border-color:var(--accent-line);background:var(--surf)}
+.etd-collab-inp-pw{flex:1 1 auto;min-width:0;max-width:150px}
+
+/* ── 按钮（`.etd-collab-btn` 也被 CollabButton 的侧栏入口用着）───── */
+.etd-collab-btn{
+  align-self:flex-start;
+  height:30px;
+  padding:0 var(--sp-4);
+  background:var(--surf-2);
+  border:1px solid var(--line);
+  border-radius:var(--r-md);
+  color:var(--ink-2);
+  font-size:var(--fs-12);
+  font-weight:600;
+  font-family:inherit;
+  cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-collab-btn:hover{background:var(--surf-3);color:var(--ink);border-color:var(--line-2)}
+.etd-collab-btn:focus-visible{outline:2px solid var(--accent-ring);outline-offset:2px}
+.etd-collab-btn:disabled{opacity:.5;cursor:default}
+.etd-collab-btn:disabled:hover{background:var(--surf-2);color:var(--ink-2);border-color:var(--line)}
+
+/* ── 分区 ───────────────────────────────────────────────────────── */
+.etd-collab-sec{display:flex;flex-direction:column;gap:var(--sp-3);align-items:flex-start}
+.etd-collab-sec>.etd-collab-h{width:100%}
+/* 标题行 + 一排小按钮：标题在左，控件在右 */
+.etd-collab-sec-top{display:flex;align-items:center;gap:var(--sp-3);width:100%}
+.etd-collab-sec-top .etd-collab-h{margin-right:auto}
+
+/* 搜索中：扫光用基线的 .etd-anim-shimmer（@keyframes 与降级都在 styles.css），
+   这里只补外观，不另造动画。 */
+.etd-collab-scan{
+  width:100%;
+  margin:0;
+  padding:4px var(--sp-3);
+  border-radius:var(--r-md);
+  background-color:var(--surf-2);
+  font-size:var(--fs-11);
+  color:var(--ink-4);
+}
+.etd-collab-empty,.etd-collab-note,.etd-collab-rooms,.etd-collab-memberlist,.etd-collab-ops,.etd-collab-form{width:100%}
+
+/* ── 发现的房间 ─────────────────────────────────────────────────── */
+.etd-collab-rooms,.etd-collab-memberlist,.etd-collab-ops{
+  margin:0;
+  padding:0;
+  list-style:none;
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-1);
+}
+.etd-collab-room{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-2);
+  padding:var(--sp-3);
+  background:var(--surf-2);
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  transition:border-color var(--t) var(--ease),background var(--t) var(--ease);
+}
+.etd-collab-room:hover{border-color:var(--line-2);background:var(--surf-3)}
+.etd-collab-room-top{display:flex;align-items:center;gap:var(--sp-2)}
+.etd-collab-room-name{
+  font-size:var(--fs-13);
+  font-weight:700;
+  color:var(--ink);
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.etd-collab-lock{font-size:var(--fs-11);line-height:1}
+.etd-collab-room-count{
+  margin-left:auto;
+  flex:0 0 auto;
+  font-size:var(--fs-11);
+  color:var(--ink-4);
+  font-variant-numeric:var(--tnum);
+}
+.etd-collab-room-desc{
+  margin:0;
+  font-size:var(--fs-12);
+  color:var(--ink-3);
+  overflow-wrap:anywhere;
+}
+.etd-collab-room-foot{display:flex;align-items:center;gap:var(--sp-2);width:100%}
+.etd-collab-room-host{
+  font-family:ui-monospace,Consolas,monospace;
+  font-size:var(--fs-11);
+  color:var(--ink-4);
+  overflow-wrap:anywhere;
+}
+.etd-collab-room-foot .etd-collab-btn{margin-left:auto}
+
+/* ── 成员行 ─────────────────────────────────────────────────────── */
+.etd-collab-member{
+  display:flex;
+  align-items:center;
+  gap:var(--sp-2);
+  padding:var(--sp-2) var(--sp-3);
+  border-radius:var(--r-md);
+  transition:background var(--t-fast) var(--ease);
+}
+.etd-collab-member:hover{background:var(--surf-2)}
+.etd-collab-who{
+  font-size:var(--fs-12);
+  color:var(--ink);
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.etd-collab-editing{
+  font-size:var(--fs-11);
+  color:var(--ink-5);
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.etd-collab-member-act{display:flex;align-items:center;gap:var(--sp-2);margin-left:auto}
+.etd-collab-select{
+  height:26px;
+  padding:0 var(--sp-2);
+  background:var(--surf-2);
+  border:1px solid var(--line);
+  border-radius:var(--r-md);
+  color:var(--ink-2);
+  font-size:var(--fs-11);
+  font-family:inherit;
+  cursor:pointer;
+  transition:border-color var(--t) var(--ease),background var(--t) var(--ease);
+}
+.etd-collab-select:hover{border-color:var(--line-2)}
+.etd-collab-select:focus-visible{outline:2px solid var(--accent-ring);outline-offset:2px}
+.etd-collab-kick{height:26px;padding:0 var(--sp-2);font-size:var(--fs-11)}
+
+/* ── 操作流 ─────────────────────────────────────────────────────── */
+.etd-collab-ops{max-height:220px;overflow:auto}
+.etd-collab-ops-act{display:flex;align-items:center;gap:var(--sp-2);margin-left:auto;flex:0 0 auto}
+.etd-collab-op{
+  display:flex;
+  align-items:baseline;
+  gap:var(--sp-2);
+  padding:3px var(--sp-2);
+  border-radius:var(--r-xs);
+  transition:background var(--t-fast) var(--ease);
+}
+.etd-collab-op:hover{background:var(--surf-2)}
+.etd-collab-op-who{
+  flex:0 0 auto;
+  max-width:96px;
+  font-size:var(--fs-12);
+  font-weight:600;
+  color:var(--ink);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.etd-collab-op-time{
+  flex:0 0 auto;
+  font-family:ui-monospace,Consolas,monospace;
+  font-size:var(--fs-10);
+  color:var(--ink-5);
+  font-variant-numeric:var(--tnum);
+}
+.etd-collab-op-what{flex:0 0 auto;font-size:var(--fs-11);color:var(--ink-3)}
+.etd-collab-op-page{
+  min-width:0;
+  font-family:ui-monospace,Consolas,monospace;
+  font-size:var(--fs-10);
+  color:var(--ink-5);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+/* ── 底部 ───────────────────────────────────────────────────────── */
+.etd-collab-foot{
+  flex:0 0 auto;
+  display:flex;
+  justify-content:flex-end;
+  padding:var(--sp-3) var(--sp-5);
+  border-top:1px solid var(--line);
+}
+
+/* ── 在场层：顶栏头像 + 画布光标 ───────────────────────────────────
+ *
+ *  这三块的**位置**由组件以内联 `left/top` 给（都是别的坐标系里的实时值：
+ *   头像是 flex 流、光标是世界坐标、选中环是页局部 + 页原点），本文件只管长相。
+ *   把位置也写进 CSS 就变成「两处都在决定它在哪」，动画一跑必定对不上。
+ *
+ *  颜色一律走 `--av-hue`（`presence.ts` 按 peer id 散列）：
+ *   不往样式表里塞一份调色板 —— 房间里的人数是活的，写死的 N 种颜色总有用完的时候。
+ *   浅深两套皮肤下 `hsl(H 78% 58%)` 都够亮（协作层浮在画布上，属区 1，不跟外壳变）。
+ */
+.etd-collab-avs{
+  display:flex;
+  align-items:center;
+  /* 头像互相压 6px：Figma 一样的叠放，比排成一排省 30% 宽度。 */
+  margin-right:var(--sp-2);
+}
+.etd-collab-av{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:22px;
+  height:22px;
+  padding:0;
+  margin-left:-6px;
+  font-size:var(--fs-11);
+  font-weight:700;
+  color:#0B0B0E;
+  background:hsl(var(--av-hue, 210) 78% 58%);
+  border:1px solid var(--surf);
+  border-radius:var(--r-pill);
+  cursor:pointer;
+  transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
+}
+.etd-collab-av:first-child{margin-left:0}
+.etd-collab-av:hover{transform:translateY(-1px)}
+/* 正在跟随的那个人：一圈实心中性环。用 outline 而不是 box-shadow ——
+   区 0 的 hover 不许冒投影（depth.test.ts），而 outline 与它无关。 */
+.etd-collab-av[data-follow="true"]{outline:2px solid var(--ink);outline-offset:1px}
+.etd-collab-av-more{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:22px;
+  height:22px;
+  margin-left:-6px;
+  padding:0 4px;
+  font-size:var(--fs-10);
+  font-weight:700;
+  color:var(--ink-3);
+  background:var(--surf-3);
+  border:1px solid var(--surf);
+  border-radius:var(--r-pill);
+}
+
+/* 光标：**不接收指针事件**。它压在画布上，一旦能命中就会偷走拖拽/框选。 */
+.etd-collab-cur{
+  position:absolute;
+  z-index:6;
+  display:flex;
+  align-items:flex-start;
+  gap:2px;
+  pointer-events:none;
+  /* 抵消画布缩放：`.etd-world` 上有 `--inv-z`（见 Canvas 的 worldStyle）。
+     原点放左上角，箭头尖才正好落在坐标上。 */
+  transform:scale(var(--inv-z,1));
+  transform-origin:0 0;
+  will-change:transform,left,top;
+}
+.etd-collab-cur-tag{
+  max-width:140px;
+  margin-top:10px;
+  padding:1px 5px;
+  overflow:hidden;
+  font-size:var(--fs-10);
+  font-weight:600;
+  line-height:1.4;
+  color:#0B0B0E;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  background:hsl(var(--av-hue, 210) 78% 58%);
+  border-radius:var(--r-xs);
+}
+/* 选中环：2px 实线 + 4px 圆角留白，与画布自己的选中框（--accent）区分开颜色。 */
+.etd-collab-ring{
+  position:absolute;
+  z-index:5;
+  pointer-events:none;
+  border:2px solid hsl(var(--av-hue, 210) 78% 58%);
+  border-radius:var(--r-xs);
+}
+.etd-collab-ring-tag{
+  position:absolute;
+  left:-2px;
+  bottom:100%;
+  margin-bottom:2px;
+  padding:0 4px;
+  font-size:var(--fs-10);
+  font-weight:600;
+  line-height:1.5;
+  color:#0B0B0E;
+  white-space:nowrap;
+  background:hsl(var(--av-hue, 210) 78% 58%);
+  border-radius:var(--r-xs) var(--r-xs) var(--r-xs) 0;
+}
+
+
+/* ── 减弱动效：逐项降级（R5.3）─────────────────────────────────────
+   搜索扫光不在名单里 —— 它的 `html[data-motion="reduced"]` 降级已经登记在
+   styles.css 的 `etd-anim-*` 清单里（用户偏好 + 系统偏好各一条）。 */
+html[data-motion="reduced"] .etd-collab-close,
+html[data-motion="reduced"] .etd-collab-btn,
+html[data-motion="reduced"] .etd-collab-inp,
+html[data-motion="reduced"] .etd-collab-room,
+html[data-motion="reduced"] .etd-collab-member,
+html[data-motion="reduced"] .etd-collab-op,
+html[data-motion="reduced"] .etd-collab-select{transition:none}
+@media (prefers-reduced-motion:reduce){
+  .etd-collab-close,.etd-collab-btn,.etd-collab-inp,.etd-collab-room,
+  .etd-collab-member,.etd-collab-op,.etd-collab-select{transition:none}
+}

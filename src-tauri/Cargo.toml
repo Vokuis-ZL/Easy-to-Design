@@ -1,0 +1,38 @@
+[package]
+name = "easy-to-design"
+version = "2.0.0"
+description = "Easy to Design - UI designer that exports production code"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "easy_to_design_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+# 浏览器按键封禁（lib.rs::harden_webview_keys）需要 WebView2 的 Settings 接口：
+# AreDevToolsEnabled（基础接口）与 ICoreWebView2Settings3::AreBrowserAcceleratorKeysEnabled。
+# 版本必须与 wry 用的对齐（Cargo.lock 里就是 0.39.1 / core 0.62.2）—— COM 接口是具体类型，
+# 跨大版本定义的类型接不上 wry 的 controller()。
+webview2-com = "0.39"
+windows-core = "0.62"
+# 「页面复刻」要在 Rust 侧取页面：webview 的 fetch 带 tauri:// origin，会被 CORS 挡。
+# rustls 而不是 native-tls：不依赖系统 OpenSSL，Windows 打包少一个变量。
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

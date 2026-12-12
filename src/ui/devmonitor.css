@@ -1,0 +1,301 @@
+/**
+ * 监测页样式 —— `.etd-dm*` 前缀，新文件 `src/ui/devmonitor.css`。
+ *
+ * 已登记进四处硬编码清单（AGENTS.md「测试约定」）：
+ *   scripts/check-css-vars.mjs / check-css-ownership.mjs /
+ *   check-css-specificity.mjs / src/depth.test.ts
+ *
+ * 景深：监测页是**区 2 浮层**（独立页面盖在壳之上），所以允许 `--sh-4` + hairline，
+ * 模糊只加在遮罩上（R3.1）。不过它通常是全屏独立页面，所以底色用 `--ui-bg`。
+ * 卡片族圆角 `--r-lg`（20px），控件族 `--r-sm`（8px）。
+ */
+.etd-dm{
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  background:var(--ui-bg);
+  color:var(--ink);
+}
+
+/* ── 头 ─────────────────────────────────────────────────────────────── */
+.etd-dm-head{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:12px 16px;
+  border-bottom:1px solid var(--line);
+}
+.etd-dm-head h3{
+  margin:0;
+  font-size:var(--fs-15);
+  font-weight:700;
+  letter-spacing:var(--tr-title);
+  color:var(--ink);
+  min-width:0;
+}
+.etd-dm-x{
+  margin-left:auto;
+  padding:4px 10px;
+  font-size:var(--fs-11);
+  font-weight:600;
+  color:var(--ink-3);
+  background:var(--surf-2);
+  border:1px solid var(--line);
+  border-radius:var(--r-sm);
+  transition:color var(--t) var(--ease),background var(--t) var(--ease);
+}
+.etd-dm-x:hover{color:var(--ink);background:var(--surf-3)}
+
+/* ── 体 ─────────────────────────────────────────────────────────────── */
+.etd-dm-body{
+  flex:1;
+  min-height:0;
+  padding:12px 16px 20px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+
+.etd-dm-sec{
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  background:var(--surf);
+  padding:12px 14px;
+}
+.etd-dm-h{
+  margin:0 0 8px;
+  font-size:var(--fs-11);
+  font-weight:700;
+  letter-spacing:var(--tr-eyebrow);
+  text-transform:uppercase;
+  color:var(--ink-4);
+}
+
+/* ── command 清单 ────────────────────────────────────────────────────── */
+/* R5.2：只动 transform / opacity / box-shadow，不碰 width/height */
+.etd-dm-list{
+  margin:0;
+  padding:0;
+  list-style:none;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.etd-dm-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:3px 6px;
+  border-radius:var(--r-xs);
+  transition:background var(--t) var(--ease);
+}
+.etd-dm-row:hover{background:var(--surf-2)}
+.etd-dm-name{
+  font-family:ui-monospace,Consolas,monospace;
+  font-size:var(--fs-11);
+  color:var(--ink-2);
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.etd-dm-state{
+  margin-left:auto;
+  font-size:var(--fs-10);
+  font-weight:700;
+  letter-spacing:var(--tr-meta);
+  color:var(--ink-5);
+  white-space:nowrap;
+}
+/* 状态点用 ::before 而非额外元素：少一层 DOM，且行高不受影响 */
+.etd-dm-state::before{
+  content:"";
+  display:inline-block;
+  width:6px;
+  height:6px;
+  margin-right:5px;
+  border-radius:var(--r-pill);
+  vertical-align:1px;
+  background:var(--ink-5);
+}
+.etd-dm-row[data-state="ok"] .etd-dm-state{color:var(--ink-3)}
+.etd-dm-row[data-state="ok"] .etd-dm-state::before{background:var(--accent)}
+.etd-dm-row[data-state="fail"] .etd-dm-state{color:var(--ink-2)}
+.etd-dm-row[data-state="fail"] .etd-dm-state::before{background:var(--accent-line)}
+
+/* ── 键值表 ─────────────────────────────────────────────────────────── */
+.etd-dm-kv{
+  margin:0;
+  display:grid;
+  grid-template-columns:minmax(90px,auto) 1fr;
+  gap:4px 12px;
+  font-size:var(--fs-11);
+}
+.etd-dm-kv dt{color:var(--ink-4);font-weight:600}
+.etd-dm-kv dd{
+  margin:0;
+  color:var(--ink-2);
+  font-family:ui-monospace,Consolas,monospace;
+  font-variant-numeric:var(--tnum);
+  overflow-wrap:anywhere;
+}
+
+/* ── 注入后的提示词 ─────────────────────────────────────────────────── */
+.etd-dm-pre{
+  margin:0;
+  padding:10px 12px;
+  max-height:340px;
+  overflow:auto;
+  font-family:ui-monospace,Consolas,monospace;
+  font-size:var(--fs-11);
+  line-height:1.55;
+  color:var(--ink-2);
+  background:var(--surf-2);
+  border:1px solid var(--line);
+  border-radius:var(--r-md);
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.etd-dm-empty{
+  margin:0;
+  font-size:var(--fs-11);
+  color:var(--ink-5);
+}
+
+/* ── token 统计条 ───────────────────────────────────────────────────── */
+.etd-tk{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:10px;
+  margin:8px 0 0;
+  padding:6px 10px;
+  font-size:var(--fs-11);
+  color:var(--ink-4);
+  background:var(--surf-2);
+  border:1px solid var(--line);
+  border-radius:var(--r-md);
+}
+.etd-tk-item{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
+/* R1.3：数字逐帧变化时整列会抖 —— 用等宽数字（守卫 styles.test.ts） */
+.etd-tk-item b{
+  font-weight:700;
+  color:var(--ink);
+  font-variant-numeric:var(--tnum);
+}
+.etd-tk-cache b{color:var(--ink-3)}
+.etd-tk-cost b{color:var(--ink)}
+.etd-tk-dot{color:var(--ink-5)}
+.etd-tk-total{color:var(--ink-5);font-variant-numeric:var(--tnum)}
+/* 日期常驻不隐藏：内置价格会过期，不标日期的估算是在骗人 */
+.etd-tk-asof{
+  margin-left:auto;
+  font-size:var(--fs-10);
+  letter-spacing:var(--tr-meta);
+  color:var(--ink-5);
+  white-space:nowrap;
+}
+
+/* ── 设置面板里的入口按钮 ─────────────────────────────────────────────── */
+.etd-set-monitorbtn{
+  width:100%;
+  padding:10px 14px;
+  margin-top:4px;
+  font-size:var(--fs-12);
+  font-weight:600;
+  text-align:left;
+  color:var(--ink-2);
+  background:var(--surf-2);
+  border:1px solid var(--line);
+  border-radius:var(--r-md);
+  transition:color var(--t) var(--ease),background var(--t) var(--ease);
+}
+.etd-set-monitorbtn:hover{color:var(--ink);background:var(--surf-3)}
+.etd-set-monitorbtn:focus-visible{outline:2px solid var(--accent-ring);outline-offset:2px}
+
+/* 监测页在设置模态里时是**卡内唯一滚动容器**（外层 .etd-modal-body 不再套滚动）。
+   R4.2：卡片族圆角，20px 起步。 */
+.etd-dm-modal{
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  max-height:min(86vh,900px);
+}
+.etd-dm-modal > .etd-dm{
+  flex:1;
+  min-height:0;
+  overflow:auto;
+}
+
+/* R5.3：逐项降级，不写 blanket 通配 —— 反馈本身要留下，只去掉位移与过渡 */
+@media (prefers-reduced-motion:reduce){
+  .etd-dm-x,.etd-dm-row,.etd-set-monitorbtn,.etd-dm-refresh{transition:none}
+  .etd-dm-x:hover,.etd-set-monitorbtn:hover{transform:none}
+}
+
+/* 独立监测窗口（`?panel=monitor`，见 components/MonitorApp.tsx）。
+   它是**整窗口**的一个页面，不是设置里的卡片，所以要自己把高度撑满：
+   `.etd-dm` 是 flex 列、`body` 只有内容高，不撑满的话下面会留一块空底色。 */
+.etd-dm-wrap{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  box-sizing:border-box;
+  height:100%;
+  padding:14px;
+  background:var(--ui-bg);
+}
+.etd-dm-wrap > .etd-dm{
+  flex:1;
+  min-height:0;
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  overflow:auto;
+}
+.etd-dm-refresh{
+  align-self:flex-start;
+  flex:none;
+  padding:6px 14px;
+  font:inherit;
+  font-size:12px;
+  font-weight:600;
+  color:var(--ink-2);
+  background:var(--surf-2);
+  border:1px solid var(--line);
+  border-radius:var(--r-sm);
+  cursor:pointer;
+  transition:color var(--t) var(--ease),background var(--t) var(--ease);
+}
+.etd-dm-refresh:hover{color:var(--ink);background:var(--surf-3)}
+.etd-dm-refresh:focus-visible{outline:2px solid var(--accent-ring);outline-offset:2px}
+
+/* 工具行：刷新在左、关闭在右。关闭键必须常驻（不能只在 hover 时出现）——
+   这窗是一个滚动列表，系统标题栏在很远的顶上，“找不到退出”是真实的失败。
+   它调 Rust 的 window_action("close")，关的是**这窗**（Rust 对调用方所在窗口执行 close）。 */
+.etd-dm-toolbar{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:var(--sp-3);
+}
+.etd-dm-toolbar .etd-dm-x{
+  margin-left:auto;
+  position:static;
+  display:flex;
+  align-items:center;
+  height:30px;
+  padding:0 var(--sp-4);
+  background:var(--surf-2);
+  border:1px solid var(--line-2);
+  border-radius:var(--r-md);
+  color:var(--ink-3);
+  font-size:var(--fs-11);
+  font-weight:700;
+  font-family:inherit;
+  letter-spacing:var(--tr-label);
+  cursor:pointer;
+}
+.etd-dm-toolbar .etd-dm-x:hover{color:var(--ink);background:var(--surf-3)}
+
+/* “返回”那一节的小标题：它在第二层，不能和第一个同级。 */
+.etd-dm-h2{margin-top:var(--sp-5)}
+/* 返回的背景与提示词区分开：两者都是大段文本，同一底色时人会弄混哪段是哪段。 */
+.etd-dm-pre-resp{background:var(--surf-3)}

@@ -1,0 +1,725 @@
+/* ============================================================================
+ * 本文件拥有 `.etd-lch*` 前缀 —— 启动页（Launcher）与工程标签条（ProjectTabs）。
+ *
+ * 抄了哪两个参考工程的哪几个文件：
+ *   1. 标签页 ← opencode `packages/app/src/shell/titlebar/tab-nav.css`
+ *      槽位宽度 / 覆盖层叠色 / 间隙竖线 / 关闭按钮绝对定位 / 标题 mask 淡出 /
+ *      隐藏滚动条 —— 全部按那份文件量出来的数值转写。
+ *   2. 启动页骨架 ← skyline-launcher `src/components/ui/NavigationRail.tsx`
+ *      88px 左 rail、图标在上（56×32 药丸）+ 12px 文字在下、选中态药丸填强调色、
+ *      左缘 3px 滑动指示器。
+ *
+ *  **两处刻意的转译，理由写在对应规则旁**：
+ *   - skyline 的卡片是 `GlassCard`（backdrop-filter + 扫光动画）。这里换成
+ *     `--surf` 实面 + 1px `--line`（DESIGN_RULES R3.1：模糊只许加在遮罩上，
+ *     启动页是区 0 外壳），并且**不抄** `::after` 扫光 —— 每张卡一个 0.9s
+ *     永久重绘的动画，一屏几十张就是持续掉帧。
+ *   - opencode 用 `--tab-overlay` / `--tab-base` 两个自定义属性做覆盖层。本仓
+ *     不新增令牌（AGENTS 不变量：令牌只加在 `styles.css`），于是覆盖层的值直接
+ *     取已有的 `--accent-soft` —— **结构保留**（叠一层而不是换色），
+ *     这样标签条底色以后要改时只改下面那个 `var(--surf)`。
+ *
+ * 景深：整页是**区 0 外壳**，所以卡片没有投影 —— 深色下 `--sh-*` 是 40%~58%
+ * 纯黑，一排浮起的卡片会让启动页看起来像一堆弹窗。区分靠 1px 描边 + hover 位移。
+ * ========================================================================== */
+
+/* ---------------------------------------------------------------- 骨架 */
+
+.etd-lch {
+  position: relative;
+  display: flex;
+  min-height: 100vh;
+  background: var(--ui-bg);
+  color: var(--ink);
+}
+
+/* 窗口控件钉在启动器**整窗**的右上角，与 rail/内容都不发生关系。
+   `.etd-wincontrols` 本身由 shell.css 定义（那是它的主人），这里只负责定位。 */
+.etd-lch-wc {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 6;
+}
+
+/* ---------------------------------------------------------------- 左 rail */
+
+.etd-lch-rail {
+  position: relative; /* 指示条 absolute 的基准 */
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 88px;
+  min-height: 0;
+  padding: 8px 0;
+}
+
+.etd-lch-rail-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 72px;
+  min-height: 56px;
+  padding: 4px 2px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease);
+}
+
+.etd-lch-rail-btn:hover {
+  background: var(--accent-soft);
+}
+
+/* 图标药丸：56×32。选中时填强调色 —— 这是 rail 里唯一允许「变成一块」的形状，
+   文字另走 `--accent-ink`，两者一起才读得出选中。 */
+.etd-lch-rail-ico {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 32px;
+  font-size: var(--fs-15);
+  line-height: 1;
+  color: var(--ink-3);
+  border-radius: var(--r-md);
+  transition: background var(--m-swap) var(--ease), color var(--m-swap) var(--ease);
+}
+
+/* 同上：line-height 1 + 紧贴边界会切掉下行部（见 shell.css 的 .etd-rail-cap） */
+.etd-lch-rail-cap {
+  font-size: var(--fs-12);
+  line-height: 1.4;
+  padding: 2px 0;
+  color: var(--ink-4);
+  transition: color var(--m-swap) var(--ease);
+}
+
+.etd-lch-rail-btn[aria-current="page"] .etd-lch-rail-ico {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/*  标题**不在**那个药丸里 —— 它在药丸下方、rail 的背景上。所以它要的是 `--ink`
+   （正色），不是 `--accent-ink`。深色下 `--accent` 是白、`--accent-ink` 是近黑，
+   用错就是「黑字写在黑底上」：整个选中项只剩一个没字的方块。 */
+.etd-lch-rail-btn[aria-current="page"] .etd-lch-rail-cap {
+  color: var(--ink);
+}
+
+/* 左缘滑动指示器。skyline 用 JS 量出 top/height 再内联，这里改成纯 CSS：
+   rail 只有两项，指示器只需要指出「当前视图在哪」，不需要跟着高度跳。
+   `-6px` 而不是 `-8px`：`-8px` 正好贴在 rail 的 x=0，也就是**窗口边框上**，
+   于是这条 3px 的白条有一半被窗框吃掉，读起来像渲染错误。 */
+.etd-lch-rail-btn[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -6px;
+  width: 3px;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+
+/* ---------------------------------------------------------------- 主区 */
+
+.etd-lch-main {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 28px 32px;
+  overflow-y: auto;
+}
+
+.etd-lch-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  /* 给右上角的窗口控件留位，否则标题被压在按钮底下（控件高 32px） */
+  padding-right: 132px;
+}
+
+.etd-lch-head-txt {
+  min-width: 0;
+}
+
+.etd-lch-head-title {
+  margin: 0;
+  font-size: var(--fs-20);
+  font-weight: 600;
+  letter-spacing: var(--tr-title);
+  color: var(--ink);
+}
+
+/* 工程根目录：等宽 + 小字。它是用户「工程到底存在哪」的答案，所以必须能照着
+   在文件管理器里敲出来 —— 复制粘贴一个真实路径比找设置项靠谱。 */
+.etd-lch-head-root {
+  margin: 4px 0 0;
+  font-family:ui-monospace,Consolas,monospace;
+  font-size: var(--fs-12);
+  color: var(--ink-5);
+  word-break: break-all;
+}
+
+/* ---------------------------------------------------------------- 按钮 */
+
+.etd-lch-btn {
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: var(--fs-13);
+  color: var(--ink-2);
+  background: var(--surf);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), border-color var(--m-hover) var(--ease);
+}
+
+.etd-lch-btn:hover {
+  background: var(--surf-2);
+}
+
+.etd-lch-btn:disabled {
+  color: var(--ink-5);
+  cursor: default;
+}
+
+.etd-lch-btn-primary {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.etd-lch-btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+/* ---------------------------------------------------------------- 新建表单 */
+
+.etd-lch-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 520px;
+}
+
+.etd-lch-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.etd-lch-field-name {
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--ink-4);
+}
+
+.etd-lch-input {
+  height: 36px;
+  padding: 0 12px;
+  font-size: var(--fs-13);
+  color: var(--ink);
+  background: var(--surf);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  transition: border-color var(--m-hover) var(--ease);
+}
+
+.etd-lch-input::placeholder {
+  color: var(--ink-5);
+}
+
+.etd-lch-input:focus {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* 圆角不得超过短边的一半：图标按钮 32px 高，所以只能到控制族的 8px。 */
+.etd-lch-icons,
+.etd-lch-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.etd-lch-icon,
+.etd-lch-lang {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: var(--fs-13);
+  color: var(--ink-3);
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background var(--m-press) var(--ease), color var(--m-press) var(--ease),
+    border-color var(--m-press) var(--ease);
+}
+
+.etd-lch-icon:hover,
+.etd-lch-lang:hover {
+  border-color: var(--line-3);
+}
+
+.etd-lch-icon[aria-pressed="true"],
+.etd-lch-lang[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.etd-lch-err {
+  margin: 0;
+  font-size: var(--fs-12);
+  color: var(--ink-3);
+  border-left: 3px solid var(--accent-line);
+  padding-left: 8px;
+}
+
+.etd-lch-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ---------------------------------------------------------------- 空状态 */
+
+.etd-lch-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 72px 0;
+  text-align: center;
+}
+
+.etd-lch-empty-mark {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--ink-5);
+}
+
+.etd-lch-empty-title {
+  margin: 0;
+  font-size: var(--fs-15);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.etd-lch-empty-hint {
+  margin: 0 0 8px;
+  font-size: var(--fs-13);
+  color: var(--ink-4);
+}
+
+/* ---------------------------------------------------------------- 工程卡片 */
+
+.etd-lch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* `li` 只负责排版，卡片本体是里面的 `button` —— 不写裸标签规则，
+   否则 `.etd-lch-grid button` 的 (0,1,1) 会压掉卡片自己的修饰类。 */
+.etd-lch-grid > li {
+  display: flex;
+}
+
+.etd-lch-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 14px;
+  text-align: left;
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  transition: transform 180ms var(--ease-spring), box-shadow 180ms var(--ease),
+    border-color 180ms var(--ease);
+}
+
+/* hover 抬 2px 但**不加投影**：启动页是区 0 外壳，深色下 `--sh-1` 就是
+   40% 纯黑，一排浮起来的卡片会把这里读成「一堆弹窗」。 */
+.etd-lch-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-2);
+}
+
+.etd-lch-card:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.etd-lch-card-icon {
+  font-size: var(--fs-20);
+  line-height: 1;
+}
+
+.etd-lch-card-name {
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.etd-lch-card-desc {
+  font-size: var(--fs-12);
+  line-height: 1.5;
+  color: var(--ink-4);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.etd-lch-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+  font-size: var(--fs-12);
+  color: var(--ink-5);
+}
+
+.etd-lch-card-lang {
+  flex: 1;
+  text-align: left;
+}
+
+/* ---------------------------------------------------------------- 标签条 */
+
+/* 32px：与工具栏的 44 合起来 76px，和改造前总高一致（下面所有东西的下移量不变）。
+   左右 12px 与工具栏的装订线对齐 —— 改造前是 8px，第一个标签比 logo 左移 4px，
+   两行左缘差一截，是顶栏最容易被看出来的错位。
+
+   背景透明、不带底边：两行共用 `.etd-titlebar` 那一份材质，分隔线只留最下面一条。
+   两行同色之后，"选中的标签"必须靠**填充**而不是"比条更亮"来读 —— 见 `[data-on]`。 */
+.etd-lch-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  background: transparent;
+  border-bottom: none;
+}
+
+.etd-lch-tabs-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /*  必须是 `0 1 auto` 而不是 `1`（撑满）：撑满会把右边的「+」推到**窗口另一头**，
+     而 opencode 里「+」是紧跟在最后一个标签后面的 —— 它属于那串标签，不属于窗口。 */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  /* 左右各 10px 渐隐：标签被裁在边缘时告诉用户「还有」，而不是让它半截断掉。
+     代价是没溢出时两端也会淡一点 —— 10px 落在 6px 间隙内，看不出来。 */
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 10px, black calc(100% - 10px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, black 10px, black calc(100% - 10px), transparent 100%);
+  scrollbar-width: none;
+}
+
+.etd-lch-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* 槽位与标签本体是两层：槽位负责宽度（能被挤到 28px 只剩图标），
+   里面的 `.etd-lch-tab-hit` 才是那个 28px 高的药丸。 */
+.etd-lch-tab {
+  position: relative;
+  flex: 0 1 224px;
+  width: 224px;
+  max-width: 224px;
+  min-width: 28px;
+  height: 28px;
+  border-radius: var(--r-xs);
+  /*  三态必须**互相看得见差别**：
+        基态 透明 —— 露出标题栏那一份材质，读作「这是个可点的小块」
+        hover --surf-3（比标题栏暗一档，是轻压感）
+        激活 --surf-4 + 1px 零模糊内环
+      两行改成同一底色之后，激活**不能再靠"比条更亮"** —— 条已经没有自己的底色了。
+      改成"比材质暗一档 + 发丝内环"：它读作**嵌进标题栏的一块**，与工具栏里的
+      按压态同向（ETD 的深色皮肤里，越靠前的东西越暗）。 */
+  background: transparent;
+  transition: background var(--m-tab) var(--ease), box-shadow var(--m-tab) var(--ease);
+}
+
+.etd-lch-tab:hover {
+  background: var(--surf-3);
+}
+
+.etd-lch-tab[data-on="true"] {
+  background: var(--surf-4);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+/* 拖拽中：把被拖的那张抬成一个实心块（--surf-4 是「手正按着」的那一档），
+   并把光标换成抓取态。**不改圆角、不位移** —— 位移会让它从光标下溜走。 */
+.etd-lch-tab[data-drag="true"] {
+  background: var(--surf-4);
+  cursor: grabbing;
+}
+.etd-lch-tab[data-drag="true"] .etd-lch-tab-hit {
+  cursor: grabbing;
+}
+
+/* 间隙正中一条 1px 竖线。紧邻激活标签时藏掉 —— 竖线是「分隔未打开的标签」的
+   记号，隔着激活标签连一条就等于说「这两个标签还没打开」。 */
+.etd-lch-tab:not([data-on="true"])::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: -3.5px;
+  width: 1px;
+  height: 12px;
+  background: var(--line-2);
+}
+
+.etd-lch-tab[data-on="true"] + .etd-lch-tab::before {
+  display: none;
+}
+
+.etd-lch-tab-hit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  overflow: hidden;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.etd-lch-tab-icon {
+  flex: 0 0 auto;
+  font-size: var(--fs-13);
+  line-height: 1;
+}
+
+.etd-lch-tab-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  /* 12px：与工具栏里的屏幕页签同一档，靠字重而不是字号区分层级
+     （macOS 侧栏/标签栏的文字是 12–13px 常规，选中只加字重）。 */
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--ink-3);
+  white-space: nowrap;
+  text-overflow: clip;
+  /* 长标题淡出到关闭按钮底下，而不是硬截断在字中间。 */
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+}
+
+.etd-lch-tab[data-on="true"] .etd-lch-tab-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* 关闭按钮：默认隐身，hover / 激活才出现。底下铺一层与标签同色的背景，
+   没有它的话标题会从 20×20 的圆角按钮里透出来。 */
+.etd-lch-tab-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font-size: var(--fs-13);
+  line-height: 1;
+  color: var(--ink-4);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surf);
+  border: 0;
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--m-hover) var(--ease), background var(--m-hover) var(--ease);
+}
+
+.etd-lch-tab:hover .etd-lch-tab-x,
+.etd-lch-tab[data-on="true"] .etd-lch-tab-x {
+  opacity: 1;
+}
+
+.etd-lch-tab-x:hover {
+  background: var(--accent-soft-2);
+}
+
+.etd-lch-tab-new {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: var(--fs-15);
+  line-height: 1;
+  color: var(--ink-4);
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+
+.etd-lch-tab-new:hover {
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+
+/* ---------------------------------------------------------------- 减弱动效 */
+
+/**
+ * 逐项降级（R5.3），**不用** blanket `*` 通配：
+ * 全局 `transition: none` 会把「状态变了」这件事一起抹掉，而这里有真实的状态
+ * 反馈要保留（hover 的填色、聚焦环、标签选中）。
+ */
+html[data-motion="reduced"] .etd-lch-rail-btn,
+html[data-motion="reduced"] .etd-lch-rail-ico,
+html[data-motion="reduced"] .etd-lch-rail-cap,
+html[data-motion="reduced"] .etd-lch-btn,
+html[data-motion="reduced"] .etd-lch-input,
+html[data-motion="reduced"] .etd-lch-icon,
+html[data-motion="reduced"] .etd-lch-lang,
+html[data-motion="reduced"] .etd-lch-card,
+html[data-motion="reduced"] .etd-lch-tab,
+html[data-motion="reduced"] .etd-lch-tab-x,
+html[data-motion="reduced"] .etd-lch-tab-new {
+  transition: none;
+}
+
+/* 位移类动效改成「不位移」而不是「瞬移」：抬起的 2px 仍然要看得出，
+   只是不再有插值过程。 */
+html[data-motion="reduced"] .etd-lch-card:hover {
+  transform: none;
+}
+
+/* 左列：品牌区（窗口左上角）+ rail。rail 的高度从品牌区下沿算起。 */
+.etd-lch-side{
+  display:flex;flex-direction:column;flex:0 0 88px;
+  min-height:0;
+  background:var(--surf);
+  border-right:1px solid var(--line);
+}
+
+/* 左缘指示条：与编辑器 rail、skyline-launcher 的 NavigationRail 同一套语言。
+   top/height 0.28s —— 参考对象就是这么做的，两个按钮等高时只有 top 在动。 */
+.etd-lch-rail-ind{
+  position:absolute;left:0;width:3px;
+  border-radius:0 4px 4px 0;
+  background:var(--accent);
+  pointer-events:none;
+  opacity:0;
+  transition:top .28s cubic-bezier(.2,.8,.3,1),height .28s cubic-bezier(.2,.8,.3,1),opacity .15s var(--ease);
+}
+/* rail 按钮的 hover/按下弹性（skyline: scale 1.02 / 0.97，spring 曲线） */
+.etd-lch-rail-btn{
+  transition:background .2s var(--ease),transform .25s cubic-bezier(.34,1.56,.64,1);
+}
+.etd-lch-rail-btn:hover{transform:scale(1.02)}
+.etd-lch-rail-btn:active{transform:scale(.97)}
+
+/* 切视图：内容横向滑动淡入（编辑器 dock 用同一段 keyframes） */
+.etd-lch-swap{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;animation:etd-lch-swap-in 260ms var(--ease-out) both}
+@keyframes etd-lch-swap-in{
+  from{opacity:0;transform:translateX(14px)}
+  to{opacity:1;transform:translateX(0)}
+}
+@media (prefers-reduced-motion:reduce){
+  .etd-lch-rail-ind{transition:none}
+  .etd-lch-swap{animation:none}
+}
+
+/* 左上角品牌区：图标 + 名称（task 3）。
+   图标用 --surf-3 打底 + 1px 发丝边：应用图标是方图，深色主题下直接贴边会显得糊。
+   文字走 --ink，主题切换自动适配；名称不随语言变（产品名不翻译）。 */
+.etd-lch-brand{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  flex:0 0 auto;
+  padding:var(--sp-4) var(--sp-2);
+  border-bottom:1px solid var(--line);
+}
+.etd-lch-brand-ico{
+  width:26px;height:26px;
+  border-radius:6px;
+  background:var(--surf-3);
+  border:1px solid var(--line-2);
+  display:block;
+}
+.etd-lch-brand-name{
+  font-size:var(--fs-10);letter-spacing:var(--tr-label);
+  font-weight:800;
+  letter-spacing:var(--tr-title);
+  color:var(--ink);
+}
+
+/* ============================================================================
+   启动动画期间的品牌区 gating 与组件缓入（`.etd-lch[data-anim]`）
+   ============================================================================
+   hold：覆盖层不透明，界面本就看不见；这里把主区 opacity 归零，给「缓入」一个起点。
+   品牌图标用 visibility:hidden 而不是 display:none —— 必须保留布局，
+   否则 `getBoundingClientRect()` 量不到目标位置。
+   ============================================================================ */
+.etd-lch[data-anim="hold"] .etd-lch-main{opacity:0}
+.etd-lch[data-anim="hold"] .etd-lch-brand-ico,
+.etd-lch[data-anim="reveal"] .etd-lch-brand-ico{visibility:hidden}
+.etd-lch[data-anim="hold"] .etd-lch-brand-name{opacity:0}
+.etd-lch[data-anim="reveal"] .etd-lch-brand-name{
+  animation:etd-lch-brand-in 450ms var(--ease-out) 150ms both;
+}
+@keyframes etd-lch-brand-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* 组件 stagger 缓入：单元素 480ms、间隔 50ms、最多 6 档（总时长 < 0.8s） */
+.etd-lch[data-anim="reveal"] .etd-lch-head,
+.etd-lch[data-anim="reveal"] .etd-lch-empty,
+.etd-lch[data-anim="reveal"] .etd-lch-form > *,
+.etd-lch[data-anim="reveal"] .etd-lch-grid > li{
+  animation:etd-lch-rise 480ms var(--ease-out) both;
+}
+@keyframes etd-lch-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.etd-lch[data-anim="reveal"] .etd-lch-grid > li:nth-child(1),
+.etd-lch[data-anim="reveal"] .etd-lch-form > *:nth-child(1){animation-delay:0ms}
+.etd-lch[data-anim="reveal"] .etd-lch-grid > li:nth-child(2),
+.etd-lch[data-anim="reveal"] .etd-lch-form > *:nth-child(2){animation-delay:50ms}
+.etd-lch[data-anim="reveal"] .etd-lch-grid > li:nth-child(3),
+.etd-lch[data-anim="reveal"] .etd-lch-form > *:nth-child(3){animation-delay:100ms}
+.etd-lch[data-anim="reveal"] .etd-lch-grid > li:nth-child(4),
+.etd-lch[data-anim="reveal"] .etd-lch-form > *:nth-child(4){animation-delay:150ms}
+.etd-lch[data-anim="reveal"] .etd-lch-grid > li:nth-child(5),
+.etd-lch[data-anim="reveal"] .etd-lch-form > *:nth-child(5){animation-delay:200ms}
+.etd-lch[data-anim="reveal"] .etd-lch-grid > li:nth-child(6),
+.etd-lch[data-anim="reveal"] .etd-lch-form > *:nth-child(6){animation-delay:250ms}
+.etd-lch[data-anim="reveal"] .etd-lch-grid > li:nth-child(n+7),
+.etd-lch[data-anim="reveal"] .etd-lch-form > *:nth-child(n+7){animation-delay:300ms}

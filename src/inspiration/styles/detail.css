@@ -1,0 +1,130 @@
+/**
+ * 灵感库详情浮层的**尺寸态**与工具条。
+ *
+ * ── 为什么是独立文件 ──
+ * `.etd-ins-*` 归 `src/ui/library.css`（那个文件归别人改），而 `.etd-ins-dialog`
+ * 只声明了**收起的基准尺寸**（`width:min(1080px,92vw)` / `max-height:88vh`）。
+ * 展开态是这块面板唯一的新增需求，于是另起一个主人：`.etd-insd-*`。
+ *
+ * 两个文件各写各的、**没有一条重复规则**：本文件里一次也没出现 `.etd-ins-dialog`，
+ * 只用 `.etd-insd-dialog[data-size=…]`（特异度 0,2,0）压过它的 0,1,0，
+ * 因此**不依赖 CSS 加载顺序** —— AGENTS.md 明确禁止靠加载顺序解决冲突。
+ *
+ * 全部颜色 / 阴影 / 圆角 / 缓动都走 `src/styles.css` 的令牌，本文件不写死任何一个值。
+ */
+
+/* ── 尺寸态：收 min(86vh,54rem)，展 94vh × min(96vw,88rem) ──
+   过渡走 height/width（尺寸变化本身），时长与缓动取自令牌。
+    只有这一个元素在动，且它内部是 `overflow:hidden` 的定高舞台，
+      没有 reflow 抖动；`--t-slow` 200ms 落在 AGENTS.md 要求的 120–200ms 区间上沿。 */
+.etd-insd-dialog{
+  height:min(86vh,54rem);
+  transition:height var(--t-slow) var(--ease-out),width var(--t-slow) var(--ease-out);
+}
+.etd-insd-dialog[data-size="full"]{
+  height:94vh;
+  width:min(96vw,88rem);
+}
+
+/* 逐项精确降级，不用 blanket 通配（AGENTS.md 动效一节）。 */
+@media (prefers-reduced-motion:reduce){
+  .etd-insd-dialog{transition:none}
+}
+html[data-motion="reduced"] .etd-insd-dialog{transition:none}
+
+/* ── 页签条（预览 / 代码） ── */
+.etd-insd-tabs{
+  display:flex;align-items:center;gap:var(--sp-2);
+  flex:0 0 auto;
+  padding:0 var(--sp-5);
+  border-bottom:1px solid var(--line);
+}
+.etd-insd-tab{
+  position:relative;
+  padding:var(--sp-3) var(--sp-4);
+  border:none;background:transparent;
+  font-family:var(--font-ui);font-size:var(--fs-12);font-weight:600;
+  color:var(--ink-4);
+  cursor:pointer;
+  transition:color var(--t) var(--ease);
+}
+.etd-insd-tab:hover{color:var(--ink-2)}
+.etd-insd-tab[aria-selected="true"]{color:var(--accent)}
+/* 下划线 2px 不填充：与面板页签条同一手法 */
+.etd-insd-tab[aria-selected="true"]::after{
+  content:"";position:absolute;left:var(--sp-3);right:var(--sp-3);bottom:-1px;
+  height:2px;background:var(--accent);
+}
+.etd-insd-tab:focus-visible{outline:1px solid var(--accent);outline-offset:-2px}
+
+/* 右侧动作区：重播 / 复制 */
+.etd-insd-tools{
+  display:flex;align-items:center;gap:var(--sp-2);
+  margin-left:auto;
+}
+.etd-insd-btn{
+  display:inline-flex;align-items:center;gap:var(--sp-2);
+  height:26px;padding:0 var(--sp-4);
+  border:1px solid var(--line);border-radius:var(--r-pill);
+  background:var(--surf);color:var(--ink-3);
+  font-size:var(--fs-11);font-weight:600;
+  cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-insd-btn:hover{border-color:var(--accent-line);color:var(--ink-2)}
+.etd-insd-btn:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+/* 头部那个方钮：纯图标，必须有自己的命中区与焦点环 */
+.etd-insd-icon{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:28px;height:28px;padding:0;
+  border:1px solid var(--line);border-radius:var(--r-md);
+  background:var(--surf);color:var(--ink-3);
+  cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-insd-icon:hover{border-color:var(--accent-line);color:var(--ink-2)}
+.etd-insd-icon:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+.etd-insd-icon[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+/* ── 代码面板 ──
+   舞台用的是参考库的 `.atlas-code`（等宽 + 12.5px），因为代码就是参考库那一族的产物；
+   外框（内边距 / hairline / 底色）仍走 ETD 令牌，浮层纪律不变。 */
+.etd-insd-code{
+  flex:1 1 auto;min-height:0;
+  margin:0;padding:var(--sp-5);
+  border:1px solid var(--line);border-radius:var(--r-md);
+  background:var(--surf-2);
+  overflow:auto;
+}
+.etd-insd-note{
+  margin:0 0 var(--sp-3);
+  font-size:var(--fs-11);color:var(--ink-5);
+}
+
+/* ── 左右导航轨 ──
+   参考实现把这两个按钮放在 DialogContent **之外**（`fixed inset-y-0` 浮在遮罩上）。
+   那样做有两个问题，所以改成**内容区内**的 `absolute`：
+     1. Radix 的焦点陷阱只圈 Content，Content 外的按钮 Tab 永远到不了 ——
+        鼠标能点、键盘够不着，是残障用户看不到的功能；
+     2. 遮罩的 dismissable layer 也会把点它们的这次点击算成「点外面」，顺带把浮层关了。
+   放在 Content 内、贴左右边缘居中，两个问题一起消失，位置观感一致。 */
+.etd-insd-rail{
+  position:absolute;top:50%;transform:translateY(-50%);
+  display:none;align-items:center;justify-content:center;
+  width:40px;height:40px;
+  padding:0;
+  border:1px solid var(--line-2);border-radius:var(--r-pill);
+  background:var(--surf);color:var(--ink-3);
+  box-shadow:var(--sh-1);
+  cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-insd-rail:hover{border-color:var(--accent);color:var(--ink-2)}
+.etd-insd-rail:focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+.etd-insd-rail:disabled{opacity:.35;cursor:default}
+/* 够宽才放得下，否则它们会压在舞台内容上 */
+@media (min-width:1200px){
+  .etd-insd-rail{display:inline-flex}
+}
+.etd-insd-rail-prev{left:var(--sp-4)}
+.etd-insd-rail-next{right:var(--sp-4)}

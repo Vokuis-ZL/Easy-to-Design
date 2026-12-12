@@ -1,0 +1,2750 @@
+/**
+ * AI 界面（`src/components/ai/**`）的样式。全部规则由本文件拥有，前缀 `.etd-ai2*`。
+ *
+ * ── 为什么前缀是 `.etd-ai2` 而不是 `.etd-ai` ────────────────────────────────
+ * `.etd-ai*` 已经是 `inspector.css` 的地盘（旧版 AiStudio 的 `.etd-ai-*`）。
+ * 两个文件都写 `.etd-ai` 前缀 = 两个主人（AGENTS.md 样式归属 D8.1），
+ * 而 `inspector.css` 与本文件的加载顺序**不受我控制**（改 `main.tsx` 不在我的
+ * 所有权内），靠顺序压过是这套规矩明令禁止的做法。所以换一个我独占的前缀。
+ *
+ * ── 景深 ────────────────────────────────────────────────────────────────
+ * 区 0 外壳（无投影、无 backdrop-filter）：配置卡本体、对话面板、消息气泡、
+ * 输入框、权限下拉。**整个 AI 界面没有任何投影** —— 它是左 dock 里的一张卡，
+ * 不是浮层。唯一的例外是**下拉浮出菜单**（区 2，`--sh-4` + hairline），
+ * 因为它真的压在别的内容上面。
+ *
+ * ── 动效 ────────────────────────────────────────────────────────────────
+ * 只动 `transform` / `opacity`（R5.2）。配置卡从**右**滑入、对话从**左**展开：
+ * 两个方向的 transform 都在合成器上，不触发布局。
+ * `prefers-reduced-motion` 与 `html[data-motion="reduced"]` **双通道**逐项降级
+ * （R5.3）：位移去掉、`opacity` 保留到终值 —— 动画被暂停在第一帧 = 元素永远不可见，
+ * 那比「不淡入」严重得多。
+ */
+
+/* ============================================================================
+   根容器
+   ============================================================================ */
+.etd-ai2 {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /*  `min-width:0` 不是可选项：flex 子项的默认 `min-width:auto` = **不许缩到
+     min-content 以下**，而这一列（厂商网格 / token 统计 / 消息气泡）的 min-content
+     有 300px。缺了它，面板会从 192px 的 dock 里**溢出去 108px**、压在画布下面 ——
+     症状是「AI 面板有一半看不见」，而截图里完全看不出是谁的锅。
+     同一条规则在 `.etd-collab` 里也写着：两个都是撑满面板体的独立卡片。 */
+  min-width: 0;
+  height: 100%;
+  /*  必须自己声明填满：`Palette` 的 AI 分支是 `.etd-dockbody`（display:flex）的
+     直接子项，而别的分支都包了一层 `.etd-sheet{flex:1 1 auto}`。少了这两行，
+     `.etd-ai2` 只拿到内容宽度 —— dock 变宽时面板跟着变宽、**输入框却不跟**。 */
+  flex: 1 1 auto;
+  width: 100%;
+  font-family: var(--font-ui);
+}
+
+/* 两个阶段共用一个容器：卡片与对话互相顶替，而不是同时在 DOM 里叠着。
+   `overflow:hidden` 是滑入滑出的裁剪边界 —— 没有它，卡片会溢出 dock。 */
+.etd-ai2-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ============================================================================
+   配置卡 —— 从右侧滑入
+   ============================================================================ */
+/* 表面族圆角（--r-lg 20px）：这是一张「卡」，不是控件（圆角两族中间的断层是故意的） */
+.etd-ai2-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  /* 入场：从右。translateX 而非 left/width —— 前者不进布局（R5.2）。 */
+  animation: etd-ai2-in-right var(--m-dock) var(--ease-out) both;
+}
+
+@keyframes etd-ai2-in-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* 头部：标题 + 四步进度 */
+.etd-ai2-card-head {
+  padding: var(--sp-6) var(--sp-7) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+.etd-ai2-card-title {
+  font-size: var(--fs-15);
+  font-weight: 700;
+  letter-spacing: var(--tr-title);
+  color: var(--ink);
+}
+
+.etd-ai2-steps {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+  flex-wrap: wrap;
+}
+.etd-ai2-step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 24px;
+  padding: 0 var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-4);
+  font-size: var(--fs-11);
+  font-family: inherit;
+  letter-spacing: var(--tr-meta);
+  cursor: pointer;
+  transition: color var(--m-hover) var(--ease), background var(--m-hover) var(--ease);
+}
+.etd-ai2-step:hover {
+  color: var(--ink-2);
+  background: var(--surf-2);
+}
+.etd-ai2-step.on {
+  color: var(--ink);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.etd-ai2-step-n {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-pill);
+  background: var(--surf-4);
+  color: var(--ink-4);
+  font-size: var(--fs-10);
+  font-variant-numeric: var(--tnum);
+}
+/* 已走过的步骤：数字槽用近黑实底，一眼能数出「走到第几步了」 */
+.etd-ai2-step.done .etd-ai2-step-n,
+.etd-ai2-step.on .etd-ai2-step-n {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* 主体：每页只放一个字段，所以不需要网格 */
+.etd-ai2-card-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-6) var(--sp-7);
+}
+
+.etd-ai2-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.etd-ai2-field-label {
+  font-size: var(--fs-11);
+  font-weight: 700;
+  letter-spacing: var(--tr-label);
+  color: var(--ink-3);
+}
+/* 说明行：文字 + 间距，不是卡片（R2 的「装饰性文字行不得带容器外观」） */
+.etd-ai2-field-hint {
+  font-size: var(--fs-11);
+  line-height: 1.5;
+  letter-spacing: var(--tr-meta);
+  color: var(--ink-4);
+}
+
+/* 厂商宫格 */
+.etd-ai2-vendors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--sp-3);
+}
+.etd-ai2-vendor {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surf);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-12);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--m-hover) var(--ease), background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-vendor:hover {
+  border-color: var(--line-3);
+  background: var(--surf-2);
+}
+.etd-ai2-vendor.on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 700;
+}
+.etd-ai2-vendor-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 厂商图标。logo 缺口是常态（21 个 png 只覆盖部分厂商），首字母兜底 */
+.etd-ai-mark {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--r-xs);
+  object-fit: contain;
+}
+.etd-ai-mark-mono {
+  display: grid;
+  place-items: center;
+  background: var(--surf-4);
+  color: var(--ink-4);
+  font-size: var(--fs-10);
+  font-weight: 700;
+  letter-spacing: var(--tr-eyebrow);
+}
+
+/* Key 行：输入框 + 显示/隐藏。眼睛是纯 SVG —— emoji 在不同系统上不受控 */
+.etd-ai2-keyrow {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+}
+.etd-ai2-keyrow > input {
+  flex: 1;
+  min-width: 0;
+}
+.etd-ai2-eye {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surf);
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-eye:hover {
+  background: var(--surf-2);
+  color: var(--ink);
+}
+
+/* 「读取 opencode 模型列表」—— 一个动作按钮，不是另一个字段 */
+.etd-ai2-import {
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 var(--sp-5);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-import:hover:not(:disabled) {
+  background: var(--surf-3);
+  color: var(--ink);
+}
+.etd-ai2-import:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.etd-ai2-hint {
+  font-size: var(--fs-11);
+  line-height: 1.5;
+  letter-spacing: var(--tr-meta);
+  color: var(--ink-4);
+}
+
+/* 底部动作条：跳过靠左，上一步/下一步靠右 —— 三个动作各有一个固定位置 */
+.etd-ai2-card-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-7) var(--sp-6);
+  border-top: 1px solid var(--line);
+}
+.etd-ai2-card-foot > .etd-ai2-skip {
+  margin-right: auto;
+}
+.etd-ai2-skip,
+.etd-ai2-back {
+  height: 28px;
+  padding: 0 var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-4);
+  font-family: inherit;
+  font-size: var(--fs-12);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-skip:hover,
+.etd-ai2-back:hover {
+  background: var(--surf-2);
+  color: var(--ink-2);
+}
+.etd-ai2-next {
+  height: 28px;
+  padding: 0 var(--sp-6);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  letter-spacing: var(--tr-label);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease);
+}
+.etd-ai2-next:hover {
+  background: var(--accent-hover);
+}
+
+/* ============================================================================
+   对话面板 —— 从左侧展开
+   ============================================================================ */
+.etd-ai2-chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  animation: etd-ai2-in-left var(--m-dock) var(--ease-out) both;
+}
+
+@keyframes etd-ai2-in-left {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* 头：当前模型（点它回配置卡）+ 工作区绑定 */
+.etd-ai2-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+/* 模型名那一坨要能被挤扁：dock 正文只有 ~192px，而「模型名 + 工程名 + 新对话」
+   三样东西的固有宽度远超它。不给 `min-width:0` 的话，flex 子项不肯缩，
+   结果就是右边两个按钮**整个被推出面板**（截图里只看得见半个「我的…」）。 */
+.etd-ai2-reconfig {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.etd-ai2-reconfig {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-12);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease);
+}
+.etd-ai2-reconfig:hover {
+  background: var(--surf-2);
+}
+/* 对话标题：占满剩余宽度、单行省略。它是这一栏唯一的一级文字，
+   所以给 12px/700（与分区标题同级），而不是把模型名当标题。 */
+.etd-ai2-head-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  letter-spacing: var(--tr-title);
+  color: var(--ink);
+}
+.etd-ai2-head-cfg { flex: 0 0 auto; }
+.etd-ai2-head-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+.etd-ai2-head-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.etd-ai2-head-caret {
+  flex: 0 0 auto;
+  color: var(--ink-5);
+}
+
+/* 工作区绑定。未绑定时是灰字 + 虚线 —— 「我不知道我在哪」必须看得见 */
+.etd-ai2-ws {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 34%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 var(--sp-3);
+  height: 20px;
+  line-height: 18px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-pill);
+  color: var(--ink-5);
+  font-size: var(--fs-10);
+  letter-spacing: var(--tr-meta);
+}
+.etd-ai2-ws.on {
+  border-style: solid;
+  border-color: var(--line);
+  background: var(--surf-2);
+  color: var(--ink-3);
+}
+
+/* 开新对话。与控制族同高同圆角 —— 它是控制，不是表面。 */
+.etd-ai2-newchat {
+  flex: 0 0 auto;
+  height: 20px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--surf);
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: var(--fs-10);
+  font-weight: 700;
+  letter-spacing: var(--tr-label);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-newchat:hover {
+  background: var(--surf-2);
+  color: var(--ink);
+}
+
+/* 消息流：唯一该滚动的地方 */
+.etd-ai2-msgs {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* 底部比其余三边多留：动作条是绝对定位浮在气泡下方的（见 `.etd-ai2-acts`），
+     最后一轮没有「下一条」可以压，得靠这段内距给它落脚，
+     否则会被滚动容器裁掉一截。28px = 24(按钮) + 2(内距) + 2(描边) − 1(重叠)。 */
+  padding: var(--sp-5) var(--sp-5) calc(var(--sp-9) + var(--sp-1));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.etd-ai2-empty {
+  margin: auto;
+  max-width: 30ch;
+  text-align: center;
+  font-size: var(--fs-12);
+  line-height: 1.6;
+  letter-spacing: var(--tr-body);
+  color: var(--ink-5);
+}
+.etd-ai2-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+/* ── 消息层：对齐 WorkBuddy ────────────────────────────────────────────────
+   WorkBuddy 的 assistant bubble 变量是 `--cb-assistant-bubble-bg: transparent`、
+   `radius: 0`、`padding: 0` —— **助手回复没有气泡**，就是一段透明底正文；
+   用户消息同样没有底色，靠位置和字色区分。所以这里把两边的气泡都拆掉：
+   助手 = 透明底正文（--ink-2），用户 = 透明底右对齐（--ink，更亮）。
+   区分手段从「有没有底色」换成「对齐方向 + 字色」，这正是 WorkBuddy 的做法。 */
+.etd-ai2-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  /*  **不许收缩**。`.etd-ai2-msgs` 是 `flex-direction:column` 的滚动容器，
+     而 flex 子项默认 `flex-shrink:1` —— 对话一长，浏览器会先把每一轮**压扁**
+     而不是让容器滚起来。压到极限时动作条先归零、紧接着正文互相重叠，
+     看起来就是「气泡没了」。`position:relative` 是动作条的定位上下文。 */
+  flex: 0 0 auto;
+  position: relative;
+}
+.etd-ai2-turn.user { align-items: flex-end; }
+.etd-ai2-msg {
+  max-width: 100%;
+  font-size: var(--fs-12);
+  line-height: 1.7;
+  letter-spacing: var(--tr-body);
+  white-space: pre-wrap;
+  word-break: break-word;
+  flex: 0 0 auto;
+}
+.etd-ai2-msg.user {
+  max-width: 92%;
+  color: var(--ink);
+  text-align: right;
+}
+.etd-ai2-msg.assistant {
+  color: var(--ink-2);
+}
+/* 「正在想」：三个点的呼吸。只动 opacity —— 它承载的是「还在跑」这条信息，
+   reduced-motion 下保留（关掉就成了一个永久静止的假按钮）。 */
+.ai2-typing {
+  width: 34px;
+  height: 22px;
+  animation: etd-ai2-breathe 1.1s var(--ease) infinite;
+}
+@keyframes etd-ai2-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* 待确认条：「询问」档专用。三档在这里才真正分开：
+   allow 已经落库、ask 停在这里、deny 压根没发请求。 */
+.etd-ai2-confirm {
+  margin: 0 var(--sp-5) var(--sp-3);
+  padding: var(--sp-2) 0 var(--sp-2) var(--sp-3);
+  border-left: 2px solid var(--accent);
+}
+.etd-ai2-confirm-q {
+  font-size: var(--fs-12);
+  font-weight: 700;
+  letter-spacing: var(--tr-label);
+  color: var(--ink);
+}
+.etd-ai2-confirm-acts {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  flex-wrap: wrap;
+}
+.etd-ai2-apply,
+.etd-ai2-replace,
+.etd-ai2-reject {
+  height: 24px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surf);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease);
+}
+.etd-ai2-apply {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.etd-ai2-apply:hover {
+  background: var(--accent-hover);
+}
+.etd-ai2-replace:hover,
+.etd-ai2-reject:hover {
+  background: var(--surf-2);
+  color: var(--ink);
+}
+
+/* 输入区：文本框在上，权限下拉 + 发送在下 —— 下拉就贴在输入框旁边 */
+/* 输入区 —— 对齐 WorkBuddy 的 `.project-detail-view__chat-input--task`：
+   `--cb-input-content-radius: 24px`（ETD 的 --r-xl 正好 24）、
+   `1px solid var(--wb-border-card)`、`--cb-input-main-area-padding: 12px 12px 12px 16px`、
+   底栏 `gap: 4px` 且**没有分隔线**（WorkBuddy 任务模式 input area 无 border-top）。
+   深度约束（R3.1）：输入区在 dock 里属区 0，所以**不投影**，改用 1px 描边表达边界。 */
+.etd-ai2-composer {
+  padding: var(--sp-4) var(--sp-5);
+}
+.etd-ai2-input {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-xl);
+  background: var(--surf);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-12);
+  line-height: 1.6;
+  letter-spacing: var(--tr-body);
+  resize: none;
+  transition: border-color var(--m-hover) var(--ease);
+}
+.etd-ai2-input:focus {
+  outline: none;
+  border-color: var(--accent-line);
+}
+.etd-ai2-input::placeholder {
+  color: var(--ink-5);
+}
+/* 允许换行：权限 + 优化 + 「注入了哪一档规范」+ 发送键，四样东西在 ~192px 的
+   dock 正文里**必然**放不下。不换行的话规范提示会被切掉一半、发送键被推出面板 ——
+   而发送键不见了是「怎么都发不出去」，比挤在一起严重得多。
+   换行后发送键仍在最后一行右端，`flex:0 0 auto` 保证它自己永不被压扁。 */
+/* 一行放完：权限 / 工具菜单 / 弹簧 / 润色 / 圆环 / 发送（+ 停止）。
+   刻意 `nowrap`：`+` 菜单与发送键必须始终在同一行，换行等于「发送键不见了」。
+   间距按 WorkBuddy 底栏的 `gap: 4px`（--sp-1）。 */
+.etd-ai2-composer-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+}
+.etd-ai2-grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* 图标型控件（润色）。与发送键同高，视觉上属于同一组 */
+/* 图标型控件（润色）：WorkBuddy 的 `[class*=trigger]` 同款 —— 圆形、无边框、
+   透明底、hover 变底色。 */
+.etd-ai2-icon {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-4);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-icon:hover { background: var(--surf-2); color: var(--ink-2); }
+.etd-ai2-icon.on { background: var(--surf-3); color: var(--ink); }
+.etd-ai2-composer-row > .etd-ai2-spec {
+  order: 10;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+/* 发送键 —— WorkBuddy 的 chat input 发送钮是**圆形图标钮**（accent 底、白图标），
+   不是文字按钮。忙的时候换成「加入队列」的图标（ETD 特有语义，写进 aria-label）。 */
+.etd-ai2-send {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), transform var(--m-press) var(--ease-spring);
+}
+.etd-ai2-send:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.etd-ai2-send:active:not(:disabled) { transform: scale(.94); }
+.etd-ai2-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* 停止：次级胶囊按钮（WorkBuddy 的输入区停止入口也是一枚次级圆钮）。 */
+.etd-ai2-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surf-2);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-stop:hover {
+  background: var(--surf-2);
+}
+
+/* 提示词优化开关。开着 = 已按规范优化（用户看得见「规范进去了」），
+   关掉 = 原样发送。它与权限下拉同族：控制族尺寸，不抢发送键的位置。 */
+.etd-ai2-opt {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surf);
+  color: var(--ink-4);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  font-weight: 700;
+  letter-spacing: var(--tr-label);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease),
+    border-color var(--m-hover) var(--ease);
+}
+.etd-ai2-opt:hover {
+  background: var(--surf-2);
+  color: var(--ink-2);
+}
+/* 开着的状态用**描边 + 底色**两个通道表达，不只靠颜色 */
+.etd-ai2-opt.on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+/* 注入了哪一档规范（完整 / 轻量）。纯元信息，不抢视线。 */
+.etd-ai2-spec {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-10);
+  letter-spacing: var(--tr-meta);
+  color: var(--ink-5);
+}
+
+/* ============================================================================
+   权限下拉（三档：允许 / 询问 / 拒绝）
+   ============================================================================ */
+.etd-ai2-perm {
+  position: relative;
+  flex: 0 0 auto;
+}
+/* 权限档位按钮：与 WorkBuddy 的模式胶囊同款（无边框、透明底、hover 变底色）。 */
+.etd-ai2-perm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 26px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  letter-spacing: var(--tr-label);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-perm-btn:hover {
+  background: var(--surf-2);
+}
+/* 三档各有一个**形状**不同的标记，不只是颜色 —— 色觉障碍下也要能分辨。
+   allow 实心圆 / ask 空心圆 / deny 斜杠。全部用 currentColor + border 画。 */
+.etd-ai2-perm-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border: 1.5px solid currentColor;
+  border-radius: var(--r-pill);
+}
+.etd-ai2-perm-btn.perm-allow .etd-ai2-perm-dot {
+  background: currentColor;
+}
+.etd-ai2-perm-btn.perm-ask .etd-ai2-perm-dot {
+  background: transparent;
+}
+.etd-ai2-perm-btn.perm-deny .etd-ai2-perm-dot {
+  background: transparent;
+  border-radius: 1px;
+  transform: rotate(45deg) scale(0.86);
+}
+.etd-ai2-perm-caret {
+  width: 0;
+  height: 0;
+  border-left: 3px solid transparent;
+  border-right: 3px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0.6;
+}
+
+/* 浮出菜单：**区 2 浮层**（真的压在内容上面）→ `--sh-4` + hairline。
+   这是本文件里唯一允许有投影的地方。
+   定位走 portal 到 body + fixed（留意 left/top 由组件内联样式给），
+   锚在面板容器里会锚到 `.etd-ai2-stage`、把浮层顶出面板被裁掉。 */
+.etd-ai2-perm-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.etd-ai2-perm-pop {
+  position: fixed;
+  z-index: 61;
+  width: 260px;
+  padding: var(--sp-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--surf);
+  box-shadow: var(--sh-4);
+  /* 锚点在下边缘：向上展开（触发器贴着窗口底部，向下会出屏 —— 与模型列表同款） */
+  transform: translateY(-100%);
+  animation: etd-ai2-pop-up var(--m-swap) var(--ease-out) both;
+}
+@keyframes etd-ai2-pop-up {
+  from {
+    transform: translateY(calc(-100% + 4px));
+    opacity: 0;
+  }
+  to {
+    transform: translateY(-100%);
+    opacity: 1;
+  }
+}
+.etd-ai2-perm-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease);
+}
+.etd-ai2-perm-item:hover {
+  background: var(--surf-2);
+}
+.etd-ai2-perm-item.on {
+  background: var(--accent-soft);
+}
+.etd-ai2-perm-item b {
+  font-size: var(--fs-12);
+  font-weight: 700;
+  letter-spacing: var(--tr-label);
+  color: var(--ink);
+}
+/* 每档一句话说明。用户选的不是「一个值」，是「我想要什么后果」 */
+.etd-ai2-perm-item span {
+  font-size: var(--fs-10);
+  line-height: 1.5;
+  letter-spacing: var(--tr-meta);
+  color: var(--ink-4);
+}
+
+/* ============================================================================
+   动效降级：逐项，双通道
+   ────────────────────────────────────────────────────────────────────────────
+   位移类（滑入 / 浮出）**去掉位移、保留 opacity**。
+    不能写成 `animation:none` —— 那会把元素永远停在第一帧，
+      而第一帧是 `opacity:0`，于是配置卡在 reduced-motion 下**永远不可见**。
+      （R5.3 点名的就是这个反模式。）
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .etd-ai2-card,
+  .etd-ai2-chat,
+  .etd-ai2-perm-pop {
+    animation-name: etd-ai2-fade;
+    animation-duration: var(--t-fast);
+  }
+  /* 打字光标保留：它承载「还在跑」这条信息，不是装饰 */
+  .ai2-typing {
+    animation: etd-ai2-breathe 1.1s var(--ease) infinite;
+  }
+}
+html[data-motion="reduced"] .etd-ai2-card,
+html[data-motion="reduced"] .etd-ai2-chat,
+html[data-motion="reduced"] .etd-ai2-perm-pop {
+  animation-name: etd-ai2-fade;
+  animation-duration: var(--t-fast);
+}
+html[data-motion="reduced"] .ai2-typing {
+  animation: etd-ai2-breathe 1.1s var(--ease) infinite;
+}
+
+@keyframes etd-ai2-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* ============================================================================
+   工具行 —— 页面复刻 / 界面优化 / 约束
+   ============================================================================
+   三个入口放在头部与消息之间，而不是塞进输入区那一行：
+   输入区已经有五个控件（权限 / 优化 / 优化面板 / 圆环 / 发送 / 停止），
+   再塞三个按钮会把「发送」挤到第三行 —— 那是这个面板最不能丢的东西。
+   ============================================================================ */
+/* 工具行现在在输入区最下面：上边框把它与「权限/优化/圆环/发送」那一行分开，
+   左右留白与输入区对齐（0，因为 `.etd-ai2-composer` 已经有 padding）。 */
+.etd-ai2-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  flex: 0 0 auto;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+.etd-ai2-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 24px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-4);
+  font-family: inherit;
+  font-size: var(--fs-10);
+  font-weight: 700;
+  letter-spacing: var(--tr-label);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease),
+    border-color var(--m-hover) var(--ease);
+}
+.etd-ai2-tool:hover {
+  background: var(--surf-2);
+  color: var(--ink-2);
+}
+.etd-ai2-tool.on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.etd-ai2-tool-n {
+  min-width: 14px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 9px;
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   抽屉 —— 顶替消息区，输入区仍在下方
+   ============================================================================ */
+.etd-ai2-sheet {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--surf);
+  animation: etd-ai2-sheet-in var(--m-hover) var(--ease-out) both;
+}
+@keyframes etd-ai2-sheet-in {
+  from { transform: translateY(6px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.etd-ai2-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex: 0 0 auto;
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--line);
+}
+.etd-ai2-sheet-head h4 {
+  margin: 0;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  letter-spacing: var(--tr-title);
+  color: var(--ink);
+}
+.etd-ai2-sheet-head p {
+  margin: 4px 0 0;
+  font-size: var(--fs-10);
+  line-height: 1.5;
+  color: var(--ink-5);
+}
+.etd-ai2-sheet-x {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-4);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.etd-ai2-sheet-x:hover { background: var(--surf-2); color: var(--ink); }
+.etd-ai2-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--sp-4) var(--sp-5);
+}
+.etd-ai2-sheet-foot {
+  flex: 0 0 auto;
+  padding: var(--sp-3) var(--sp-5);
+  border-top: 1px solid var(--line);
+}
+
+/* ============================================================================
+   上下文圆环
+   ============================================================================ */
+.etd-ctx { position: relative; flex: 0 0 auto; }
+.etd-ctx-ring {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.etd-ctx-ring svg { display: block; }
+.etd-ctx-track { stroke: var(--line-2); }
+.etd-ctx-fill {
+  stroke: var(--ink-4);
+  transition: stroke-dashoffset var(--m-hover) var(--ease), stroke var(--m-hover) var(--ease);
+}
+.etd-ctx-ring.is-warn .etd-ctx-fill { stroke: #D97706; }
+.etd-ctx-ring.is-full .etd-ctx-fill { stroke: #DC2626; }
+.etd-ctx-pct {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 7.5px;
+  font-weight: 700;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.etd-ctx-scrim { position: fixed; inset: 0; z-index: 60; }
+.etd-ctx-pop {
+  position: fixed;
+  z-index: 61;
+  width: 240px;
+  padding: var(--sp-4);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--surf);
+  box-shadow: var(--sh-4);
+}
+.etd-ctx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-size: var(--fs-11);
+  color: var(--ink);
+}
+.etd-ctx-level {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: var(--tr-label);
+  color: var(--ink-4);
+}
+.etd-ctx-level.is-warn { color: #D97706; }
+.etd-ctx-level.is-full { color: #DC2626; }
+.etd-ctx-bar {
+  display: flex;
+  gap: 1px;
+  height: 6px;
+  margin: var(--sp-3) 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--surf-3);
+}
+.etd-ctx-seg { display: block; height: 100%; }
+.etd-ctx-seg.s-system { background: #6366F1; }
+.etd-ctx-seg.s-skills { background: #8B5CF6; }
+.etd-ctx-seg.s-doc { background: #0EA5E9; }
+.etd-ctx-seg.s-history { background: #10B981; }
+.etd-ctx-seg.s-input { background: #F59E0B; }
+.etd-ctx-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.etd-ctx-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-10);
+  color: var(--ink-3);
+}
+.etd-ctx-dot { width: 6px; height: 6px; border-radius: 99px; flex: 0 0 auto; }
+.etd-ctx-dot.s-system { background: #6366F1; }
+.etd-ctx-dot.s-skills { background: #8B5CF6; }
+.etd-ctx-dot.s-doc { background: #0EA5E9; }
+.etd-ctx-dot.s-history { background: #10B981; }
+.etd-ctx-dot.s-input { background: #F59E0B; }
+.etd-ctx-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etd-ctx-num { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.etd-ctx-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-10);
+  color: var(--ink-4);
+}
+.etd-ctx-note { color: var(--ink-5); font-size: 9.5px; }
+.etd-ctx-more {
+  margin-top: var(--sp-3);
+  width: 100%;
+  height: 26px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-10);
+  cursor: pointer;
+}
+
+/* ============================================================================
+   队列条
+   ============================================================================ */
+.etd-q {
+  flex: 0 0 auto;
+  padding: var(--sp-2) var(--sp-5) 0;
+}
+.etd-q-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 9.5px;
+  letter-spacing: var(--tr-meta);
+  color: var(--ink-5);
+  margin-bottom: var(--sp-2);
+}
+.etd-q-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--accent);
+  animation: etd-q-pulse 1.4s var(--ease) infinite;
+}
+@keyframes etd-q-pulse {
+  0%, 100% { opacity: .35; }
+  50% { opacity: 1; }
+}
+/* 队列条 —— 对齐 WorkBuddy 的 `cb-message-queue`：
+   它是**分隔线式列表**（项与项之间一条 1px 下边线），不是一排卡片；
+   文字 14px/500 单行省略，右侧是 24px 图标按钮。
+   ETD 面板窄，缩到 11px 文字 / 20px 图标按钮，形状保持一致。 */
+.etd-q-list { display: grid; }
+.etd-q-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.etd-q-chip:last-child { border-bottom: none; }
+.etd-q-n {
+  flex: 0 0 auto;
+  width: 14px;
+  font-size: 9px;
+  color: var(--ink-5);
+  font-variant-numeric: tabular-nums;
+}
+.etd-q-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+  padding: 0;
+}
+.etd-q-x {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--ink-5);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-q-x:hover { background: var(--surf-2); color: var(--ink); }
+
+/* ============================================================================
+   约束库
+   ============================================================================ */
+.etd-sk { display: flex; flex-direction: column; gap: var(--sp-3); }
+.etd-sk-search {
+  height: 30px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-11);
+}
+.etd-sk-search:focus { outline: none; border-color: var(--accent-line); }
+.etd-sk-groups { display: flex; flex-wrap: wrap; gap: 4px; }
+.etd-sk-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-4);
+  font-family: inherit;
+  font-size: 9.5px;
+  cursor: pointer;
+}
+.etd-sk-group.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--ink); }
+.etd-sk-group .n { opacity: .6; font-variant-numeric: tabular-nums; }
+.etd-sk-list { display: grid; gap: 2px; }
+.etd-sk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: 5px 6px;
+  border-radius: var(--r-md);
+}
+.etd-sk-row:hover { background: var(--surf-2); }
+.etd-sk-row.on { background: var(--accent-soft); }
+.etd-sk-main {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "box name" "box desc";
+  gap: 1px var(--sp-3);
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+}
+.etd-sk-main input { grid-area: box; margin: 2px 0 0; accent-color: var(--accent); }
+.etd-sk-name { grid-area: name; font-size: var(--fs-11); font-weight: 600; color: var(--ink); }
+.etd-sk-desc { grid-area: desc; font-size: 9.5px; line-height: 1.45; color: var(--ink-5); }
+.etd-sk-peek {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--ink-4);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.etd-sk-brief {
+  flex: 1 1 100%;
+  padding: 6px 8px;
+  border-left: 2px solid var(--accent-line);
+  background: var(--surf);
+  font-size: 9.5px;
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+.etd-sk-brief p { margin: 0; }
+.etd-sk-src { display: block; margin-top: 4px; color: var(--ink-5); font-size: 9px; }
+.etd-sk-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line);
+  font-size: 9.5px;
+  color: var(--ink-5);
+}
+.etd-sk-clear {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 9.5px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.etd-sk-empty { padding: 12px 4px; font-size: var(--fs-11); color: var(--ink-5); }
+
+/* ============================================================================
+   界面优化清单
+   ============================================================================ */
+.etd-au { display: flex; flex-direction: column; gap: var(--sp-3); }
+.etd-au-empty { padding: 16px 4px; font-size: var(--fs-11); color: var(--ink-5); }
+.etd-au-sum { display: flex; align-items: center; gap: var(--sp-2); }
+.etd-au-pill {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.etd-au-pill.is-error { background: rgba(220, 38, 38, .14); color: #DC2626; }
+.etd-au-pill.is-warn { background: rgba(217, 119, 6, .14); color: #B45309; }
+.etd-au-pill.is-info { background: var(--surf-3); color: var(--ink-4); }
+.etd-au-all {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--ink-4);
+  font-family: inherit;
+  font-size: 9.5px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.etd-au-list { display: grid; gap: 2px; }
+.etd-au-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: 5px 6px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.etd-au-row:hover { background: var(--surf-2); }
+.etd-au-row.on { background: var(--surf-2); }
+.etd-au-row input { margin: 2px 0 0; accent-color: var(--accent); }
+.etd-au-dot { width: 6px; height: 6px; border-radius: 99px; margin-top: 5px; flex: 0 0 auto; }
+.etd-au-dot.is-error { background: #DC2626; }
+.etd-au-dot.is-warn { background: #D97706; }
+.etd-au-dot.is-info { background: var(--ink-5); }
+.etd-au-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.etd-au-text b { font-size: var(--fs-10); font-weight: 600; color: var(--ink-2); line-height: 1.4; }
+.etd-au-meta { font-size: 9px; color: var(--ink-5); }
+.etd-au-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line);
+  font-size: 9.5px;
+  color: var(--ink-5);
+}
+
+/* ============================================================================
+   页面复刻
+   ============================================================================ */
+.etd-cl { display: flex; flex-direction: column; gap: var(--sp-3); }
+.etd-cl-url { display: flex; gap: var(--sp-2); }
+.etd-cl-url input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-11);
+}
+.etd-cl-url input:focus { outline: none; border-color: var(--accent-line); }
+.etd-cl-go {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: var(--fs-10);
+  font-weight: 700;
+  cursor: pointer;
+}
+.etd-cl-go:disabled { opacity: .5; cursor: default; }
+.etd-cl-paste {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 9.5px;
+  color: var(--ink-4);
+  cursor: pointer;
+}
+.etd-cl-paste input { accent-color: var(--accent); }
+.etd-cl-html {
+  width: 100%;
+  min-height: 80px;
+  padding: var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+  color: var(--ink-2);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 9.5px;
+  resize: vertical;
+}
+.etd-cl-snap {
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+}
+.etd-cl-title { font-size: var(--fs-11); font-weight: 700; color: var(--ink); }
+.etd-cl-desc { margin: 4px 0 0; font-size: 9.5px; line-height: 1.5; color: var(--ink-4); }
+.etd-cl-stats { display: flex; gap: var(--sp-4); margin-top: 6px; font-size: 9px; color: var(--ink-5); }
+.etd-cl-swatches { display: flex; gap: 3px; margin-top: 8px; }
+.etd-cl-swatches span {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--line-2);
+}
+.etd-cl-warn {
+  margin-top: 8px;
+  padding: 5px 7px;
+  border-radius: var(--r-xs);
+  background: rgba(217, 119, 6, .12);
+  color: #B45309;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.etd-cl-sections {
+  margin: 8px 0 0;
+  padding-left: 14px;
+  font-size: 9px;
+  line-height: 1.7;
+  color: var(--ink-4);
+}
+.etd-cl-sections b { color: var(--ink-2); font-weight: 600; }
+.etd-cl-gen {
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  font-weight: 700;
+  cursor: pointer;
+}
+.etd-cl-gen:disabled { opacity: .5; cursor: default; }
+.etd-cl-done { padding: var(--sp-3); border: 1px solid var(--accent-line); border-radius: var(--r-md); background: var(--accent-soft); font-size: var(--fs-10); color: var(--ink-2); }
+.etd-cl-acts { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
+.etd-cl-note { margin: 0; font-size: 9px; line-height: 1.6; color: var(--ink-5); }
+.etd-cl-dim { opacity: .8; }
+
+/* ============================================================================
+   提示词优化
+   ============================================================================ */
+.etd-op { display: flex; flex-direction: column; gap: var(--sp-3); }
+.etd-op-empty { padding: 16px 4px; font-size: var(--fs-11); color: var(--ink-5); }
+.etd-op-modes { display: flex; gap: 4px; }
+.etd-op-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 26px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-4);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.etd-op-mode.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--ink); }
+.etd-op-cost { font-size: 8.5px; opacity: .7; font-weight: 500; }
+.etd-op-cols { display: grid; gap: var(--sp-3); }
+.etd-op-cols h5 {
+  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: var(--tr-label);
+  color: var(--ink-5);
+}
+.etd-op-delta {
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--surf-3);
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+}
+.etd-op-delta.up { background: rgba(16, 185, 129, .16); color: #047857; }
+.etd-op-pre {
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 9.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.etd-op-pre.is-out { border-color: var(--accent-line); background: var(--surf); color: var(--ink-2); }
+.etd-op-acts { display: flex; gap: var(--sp-2); justify-content: flex-end; }
+.etd-op-note { margin: 0; font-size: 9px; line-height: 1.6; color: var(--ink-5); }
+
+/* ============================================================================
+   功能菜单（向右展开）
+   ============================================================================
+   触发器在输入区左侧；浮层 `position:fixed` —— `.etd-ai2-stage` 是 overflow:hidden，
+   absolute 会被裁掉（与上下文圆环同一个理由）。
+   ============================================================================ */
+.etd-ai2-menu { position: relative; flex: 0 0 auto; }
+/* 工具菜单触发器（+）：与 WorkBuddy 的 `[class*=trigger]` 同款 —— 圆形、无边框、
+   透明底、hover 变底色；打开时用底色表示「已展开」。 */
+.etd-ai2-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-4);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-menu-btn:hover { background: var(--surf-2); color: var(--ink-2); }
+.etd-ai2-menu-btn.on { background: var(--surf-3); color: var(--ink); }
+.etd-ai2-menu-scrim { position: fixed; inset: 0; z-index: 62; }
+.etd-ai2-menu-pop {
+  position: fixed;
+  z-index: 63;
+  width: 248px;
+  padding: var(--sp-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--surf);
+  box-shadow: var(--sh-4);
+  animation: etd-ai2-menu-in var(--m-hover) var(--ease-out) both;
+}
+@keyframes etd-ai2-menu-in {
+  from { transform: translateX(-6px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.etd-ai2-menu-head {
+  padding: var(--sp-2) var(--sp-3);
+  font-size: 9.5px;
+  letter-spacing: var(--tr-label);
+  color: var(--ink-5);
+  text-transform: uppercase;
+}
+/* 单行条目：图标 + 名字。行高 28px，五条正好一屏不滚。 */
+.etd-ai2-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 28px;
+  padding: 4px var(--sp-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease);
+}
+.etd-ai2-menu-item:hover { background: var(--surf-2); }
+.etd-ai2-menu-i { flex: 0 0 auto; margin-top: 1px; color: var(--ink-4); }
+.etd-ai2-menu-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.etd-ai2-menu-txt b { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-12); color: var(--ink); }
+.etd-ai2-menu-txt span { font-size: 9.5px; line-height: 1.45; color: var(--ink-5); }
+.etd-ai2-menu-n {
+  min-width: 14px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 9px;
+  font-style: normal;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* ============================================================================
+   消息分片：思考 / 工具调用 / 正文
+   ============================================================================ */
+.etd-ai2-parts { display: flex; flex-direction: column; gap: var(--sp-3); }
+/* 思考块 —— 对齐 WorkBuddy 的折叠块：左侧一根细线、summary 是一行 9.5px 灰字，
+   默认折叠，流式时展开。进行中时标题用**流光渐变**（WorkBuddy 的 `cb-shining-text`），
+   表示「这句话还在变」；结束后回到静态灰字。 */
+.etd-ai2-think {
+  border-left: 2px solid var(--line-2);
+  padding-left: var(--sp-3);
+  color: var(--ink-5);
+  font-size: var(--fs-11);
+}
+.etd-ai2-think > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 18px;
+  padding: 1px 0;
+  cursor: pointer;
+  list-style: none;
+  color: var(--ink-5);
+  font-size: 9.5px;
+  letter-spacing: var(--tr-meta);
+  border-radius: var(--r-xs);
+  transition: color var(--m-hover) var(--ease);
+}
+.etd-ai2-think > summary:hover { color: var(--ink-3); }
+.etd-ai2-think > summary::-webkit-details-marker { display: none; }
+.etd-ai2-think-i { opacity: .65; }
+.etd-ai2-think-t { font-weight: 700; }
+/* 流光文字：WorkBuddy 的 `cb-shining-text` —— 一条 110° 的渐变，亮带从左扫到右。
+   档位照抄 WorkBuddy 的 26% → 55% → 26%：ETD 只有深色主题（`:root` 是浅色基底，
+   运行时恒挂 `html[data-shell="dark"]`），26% 的主色在深色底上刚好可读。 */
+.etd-ai2-shining {
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--ink) 26%, transparent) 0%,
+    color-mix(in srgb, var(--ink) 26%, transparent) 35%,
+    color-mix(in srgb, var(--ink) 55%, transparent) 50%,
+    color-mix(in srgb, var(--ink) 26%, transparent) 65%,
+    color-mix(in srgb, var(--ink) 26%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: etd-ai2-shine 1.8s linear infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+@keyframes etd-ai2-shine {
+  from { background-position: 120% 0; }
+  to { background-position: -80% 0; }
+}
+.etd-ai2-think-ms { opacity: .6; font-variant-numeric: tabular-nums; }
+.etd-ai2-think-body {
+  margin-top: var(--sp-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.65;
+  color: var(--ink-5);
+}
+/* 工具调用卡 —— WorkBuddy 的卡片语法：一行摘要（状态图标 · 工具名 · 摘要 · 展开箭头），
+   点击展开输入输出。状态由**图标形状**承载（旋转 = 进行中 / ✓ = 完成 / ✕ = 失败），
+   不再写「完成 / 失败」文字 —— 形状在色觉障碍下同样可辨，颜色只是第二通道。 */
+/* 工具调用卡 —— 严格对齐 WorkBuddy 的 `assistant-message-tool`：
+     `.assistant-message-tool`  = bg-secondary + 1px border + radius 8px
+     `.tool-inner.border`        = inset 4px 0 0 accent ← 左侧 4px 强调条
+     `.card-header`              = padding 12px 16px + 底部 1px 分隔，hover 变底色
+     `.card-header-top`          = 左（图标 + 两行标题）/ 右（控制区）两端对齐
+     `.title-wrapper`            = column，工具名 14px/600，摘要 12px 次级色
+     `.card-content`             = 顶部 1px 分隔 + 16px 内距
+   ETD 面板比 WorkBuddy 窄，所以尺寸按 0.72 缩放（12/16 → 8/11），
+   但**结构、状态通道与交互逻辑逐项对应**。 */
+.etd-ai2-tcall {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+  overflow: hidden;
+}
+/* 左侧 4px 强调条：inset 零模糊内阴影（不是投影，depth 守卫允许的「环」）。 */
+.etd-ai2-tcall::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--accent);
+  opacity: .8;
+}
+.etd-ai2-tcall[data-status="error"]::before { background: #DC2626; }
+.etd-ai2-tcall[data-status="completed"]::before { background: var(--line-2); }
+/* pending：刚挂起还没跑 —— spinner 灰一点，说明「排上队了但没在转」 */
+.etd-ai2-tcall[data-status="pending"]::before { background: var(--line-2); opacity: .5; }
+.etd-ai2-tcall[data-status="pending"] .etd-ai2-tcall-i { color: var(--ink-5); }
+.etd-ai2-tcall[data-status="pending"] .etd-ai2-tcall-i svg { animation: etd-ai2-spin 1.6s linear infinite; }
+.etd-ai2-tcall[data-status="pending"] { opacity: .7; }
+.etd-ai2-tcall > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 26px;
+  padding: 5px var(--sp-3) 5px var(--sp-4);
+  cursor: pointer;
+  list-style: none;
+  font-size: 9.5px;
+  color: var(--ink-3);
+  user-select: none;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-tcall > summary:hover { background: var(--surf-3); color: var(--ink-2); }
+.etd-ai2-tcall > summary::-webkit-details-marker { display: none; }
+/* 状态图标：形状 + 颜色双通道（spinner 转 / ✓ 绿 / ✕ 红）。 */
+.etd-ai2-tcall-i {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: #10B981;
+}
+.etd-ai2-tcall[data-status="error"] .etd-ai2-tcall-i { color: #DC2626; }
+/* 每个工具自己的语义图标（眼的/loupe/图层…），位置在状态图标右边 */
+.etd-ai2-tcall-tool {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--ink-4);
+}
+.etd-ai2-tcall[data-status="running"] .etd-ai2-tcall-i { color: var(--accent); }
+.etd-ai2-tcall[data-status="running"] .etd-ai2-tcall-i svg { animation: etd-ai2-spin 1s linear infinite; }
+/* 进行中：整卡压暗一档（WorkBuddy 的 `.tool-status-pending { opacity: .8 }`）。 */
+.etd-ai2-tcall[data-status="running"] { opacity: .8; }
+@keyframes etd-ai2-spin {
+  to { transform: rotate(360deg); }
+}
+/* 标题两行（WorkBuddy 的 `.title-wrapper` 是 column）：工具名 + 摘要。 */
+.etd-ai2-tcall-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.etd-ai2-tcall-name {
+  font-weight: 700;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 进行中时工具名转强调色（WorkBuddy 的 `.loading-text .tool-name`）。 */
+.etd-ai2-tcall[data-status="running"] .etd-ai2-tcall-name { color: var(--accent); }
+.etd-ai2-tcall-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  color: var(--ink-5);
+}
+/* 折叠箭头：WorkBuddy 的 `.cb-fold-arrow` 默认透明，hover / 展开时才显现；
+   打开时旋转 180°（transform，不进布局）。 */
+.etd-ai2-tcall-chev {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--ink-5);
+  opacity: 0;
+  transition: transform var(--m-hover) var(--ease), opacity var(--m-hover) var(--ease);
+}
+.etd-ai2-tcall > summary:hover .etd-ai2-tcall-chev,
+.etd-ai2-tcall[open] > summary .etd-ai2-tcall-chev { opacity: 1; }
+.etd-ai2-tcall[open] > summary .etd-ai2-tcall-chev,
+.etd-ai2-sum[open] > summary .etd-ai2-tcall-chev { transform: rotate(180deg); }
+/* 展开动画：只动 opacity / transform（R5.2）。 */
+@keyframes etd-ai2-open {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.etd-ai2-tcall[open] .etd-ai2-tcall-body,
+.etd-ai2-sum[open] .etd-ai2-sum-body {
+  animation: etd-ai2-open var(--m-swap) var(--ease-out) both;
+}
+.etd-ai2-tcall-body {
+  padding: var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+.etd-ai2-tcall-lab {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 9px;
+  letter-spacing: var(--tr-label);
+  color: var(--ink-5);
+}
+.etd-ai2-tcall-body pre {
+  margin: 0 0 var(--sp-2);
+  max-height: 140px;
+  overflow: auto;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-xs);
+  background: var(--surf);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 9.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink-3);
+}
+/* 本轮总结（WorkBuddy 的回复末尾统计条）：渲染在助手气泡**外面**的下面、
+   与气泡平级（消息流 .etd-ai2-msgs 的直接子项，间距由其 gap 提供）——
+   它总结的是「用户消息 + 回复」这一整轮，不属于气泡内容。
+   WorkBuddy 的对应物是消息下方的元信息行（`cb-message-time-tip` / `cb-credit-usage-text`），
+   默认淡、hover 才完全显形。一行灰字「✓ 已完成 · 用时 3.2s · 2 次工具调用 · 1.2k tokens」，
+   点开看 token 明细。 */
+.etd-ai2-sum > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 20px;
+  padding: 1px 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: 9px;
+  letter-spacing: var(--tr-meta);
+  color: var(--ink-5);
+  user-select: none;
+  opacity: .62;
+  transition: color var(--m-hover) var(--ease), opacity var(--m-hover) var(--ease);
+}
+.etd-ai2-turn:hover .etd-ai2-sum > summary { opacity: 1; }
+.etd-ai2-sum > summary:hover { color: var(--ink-3); }
+.etd-ai2-sum > summary::-webkit-details-marker { display: none; }
+.etd-ai2-sum-i { display: grid; place-items: center; flex: 0 0 auto; color: #10B981; }
+.etd-ai2-sum-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: var(--tnum);
+}
+.etd-ai2-sum-body {
+  display: grid;
+  gap: 2px;
+  padding: var(--sp-2) 0 0;
+}
+.etd-ai2-sum-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-size: 9.5px;
+  color: var(--ink-5);
+}
+.etd-ai2-sum-n { font-weight: 600; color: var(--ink-3); font-variant-numeric: var(--tnum); }
+.etd-ai2-msg.ai2-live { opacity: .96; }
+
+/* 附件条与模型下拉 —— 都属于输入区，与控件族同尺寸（28px） */
+.etd-ai2-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.etd-ai2-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 2px var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--surf-2);
+  font-size: 9.5px;
+  color: var(--ink-3);
+}
+.etd-ai2-file b {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.etd-ai2-file button {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--ink-5);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.etd-ai2-file button:hover { background: var(--surf-4); color: var(--ink); }
+/* 模型下拉：与权限下拉同族。宽度可缩，但至少留得下 8 个字符 */
+/* 模型选择：WorkBuddy 的 `[class*=trigger]` 同款胶囊（无边框、hover 变底色）。 */
+.etd-ai2-model {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 132px;
+  height: 26px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-model:hover { background: var(--surf-2); color: var(--ink); }
+.etd-ai2-model:focus { outline: none; color: var(--ink); }
+
+/* ============================================================================
+   模型切换器（`.etd-mp*`）—— opencode 的模型列表
+   ============================================================================
+   输入区那一行只放得下一个 chip，所以「厂商 + 模型 + 上下文」都在浮层里说清。
+   浮层 fixed：面板 overflow:hidden，absolute 会被裁（与圆环/工具菜单同一个理由）。
+   ============================================================================ */
+.etd-mp { position: relative; flex: 0 1 auto; min-width: 0; max-width: 150px; }
+/* 模型选择触发器：WorkBuddy 的 `[class*=trigger]` 同款胶囊。 */
+.etd-mp-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 26px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-mp-btn:hover { background: var(--surf-2); color: var(--ink-2); }
+.etd-mp-cur { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.etd-mp-scrim { position: fixed; inset: 0; z-index: 62; }
+.etd-mp-pop {
+  position: fixed;
+  z-index: 63;
+  display: flex;
+  flex-direction: column;
+  max-height: min(60vh, 420px);
+  /* 锚点在下边缘：向上展开 */
+  transform: translateY(-100%);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--surf);
+  box-shadow: var(--sh-4);
+  overflow: hidden;
+  animation: etd-mp-in var(--m-swap) var(--ease-out) both;
+}
+@keyframes etd-mp-in { from { opacity: 0; transform: translateY(-100%) scale(.985); } to { opacity: 1; transform: translateY(-100%) scale(1); } }
+.etd-mp-search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 0 0 auto;
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-5);
+}
+.etd-mp-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-11);
+}
+.etd-mp-search input:focus { outline: none; }
+.etd-mp-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--sp-2); }
+.etd-mp-note { padding: var(--sp-4) var(--sp-3); font-size: var(--fs-10); color: var(--ink-5); }
+.etd-mp-group + .etd-mp-group { margin-top: var(--sp-2); }
+.etd-mp-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 4px var(--sp-2);
+  font-size: 9px;
+  letter-spacing: var(--tr-label);
+  text-transform: uppercase;
+  color: var(--ink-5);
+}
+.etd-mp-tag {
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-2);
+  font-style: normal;
+  font-size: 8.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.etd-mp-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 26px;
+  padding: 3px var(--sp-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  text-align: left;
+  cursor: pointer;
+}
+.etd-mp-item:hover { background: var(--surf-2); }
+.etd-mp-item.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.etd-mp-id { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etd-mp-ctx { flex: 0 0 auto; font-size: 9px; color: var(--ink-5); font-variant-numeric: tabular-nums; }
+
+/* 「正在思考」—— WorkBuddy 的 `cb-exploration-status`：
+   一个 6px 脉冲圆点 + 次级色文本，8px 0 内距。
+   语义是「这里正在发生什么」，不是「这里有个加载器」——
+   所以用脉冲点（像心跳），不是转圈齿轮。 */
+.etd-ai2-think-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 8px 0;
+  font-size: var(--fs-11);
+  color: var(--ink-4);
+}
+.etd-ai2-pulse {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  animation: etd-ai2-pulse 1.5s var(--ease) infinite;
+}
+@keyframes etd-ai2-pulse {
+  0%, 100% { opacity: .45; transform: scale(.82); }
+  50% { opacity: 1; transform: scale(1); }
+}
+.etd-ai2-think-ms { font-variant-numeric: tabular-nums; opacity: .6; font-size: 9.5px; }
+/* 脉冲点与流光文字承载「还在跑」这条信息，与打点同理：reduced-motion 下保留，
+   只把展开动画去掉（去掉后内容直接显示，不会停在不可见的第一帧）。 */
+@media (prefers-reduced-motion: reduce) {
+  .etd-ai2-tcall[open] .etd-ai2-tcall-body,
+  .etd-ai2-sum[open] .etd-ai2-sum-body { animation: none; }
+  .etd-ai2-shining { animation: none; background: none; color: var(--ink-4); -webkit-text-fill-color: currentColor; }
+}
+html[data-motion="reduced"] .etd-ai2-tcall[open] .etd-ai2-tcall-body,
+html[data-motion="reduced"] .etd-ai2-sum[open] .etd-ai2-sum-body { animation: none; }
+html[data-motion="reduced"] .etd-ai2-shining { animation: none; background: none; color: var(--ink-4); -webkit-text-fill-color: currentColor; }
+
+/* ============================================================================
+   会话切换器（`.etd-sm*`）
+   ============================================================================ */
+.etd-sm { flex: 0 0 auto; display: inline-flex; }
+.etd-sm-btn {
+  display: grid;
+  place-items: center;
+  width: 18px; height: 18px;
+  padding: 0;
+  border: 0; border-radius: var(--r-xs);
+  background: transparent; color: var(--ink-5);
+  cursor: pointer;
+}
+.etd-sm-btn:hover { background: var(--surf-3); color: var(--ink-2); }
+.etd-sm-scrim { position: fixed; inset: 0; z-index: 62; }
+.etd-sm-pop {
+  position: fixed; z-index: 63;
+  display: flex; flex-direction: column;
+  max-height: min(50vh, 360px);
+  border: 1px solid var(--line-2); border-radius: var(--r-lg);
+  background: var(--surf); box-shadow: var(--sh-4);
+  overflow: hidden;
+  animation: etd-sm-in var(--m-swap) var(--ease-out) both;
+}
+@keyframes etd-sm-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.etd-sm-head {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--line);
+  font-size: 9px; letter-spacing: var(--tr-label); text-transform: uppercase; color: var(--ink-5);
+}
+.etd-sm-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--sp-2); }
+.etd-sm-note { padding: var(--sp-4) var(--sp-2); font-size: var(--fs-10); color: var(--ink-5); }
+.etd-sm-row { display: flex; align-items: center; gap: 2px; border-radius: var(--r-sm); }
+.etd-sm-row:hover { background: var(--surf-2); }
+.etd-sm-row.on { background: var(--accent-soft); }
+.etd-sm-pick {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 5px var(--sp-2);
+  border: 0; background: transparent;
+  font-family: inherit; text-align: left; cursor: pointer;
+}
+.etd-sm-title { font-size: var(--fs-11); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etd-sm-row.on .etd-sm-title { color: var(--ink); font-weight: 600; }
+.etd-sm-time { font-size: 9px; color: var(--ink-5); font-variant-numeric: tabular-nums; }
+.etd-sm-del {
+  flex: 0 0 auto; width: 20px; height: 20px; margin-right: 2px;
+  display: grid; place-items: center;
+  border: 0; border-radius: var(--r-xs);
+  background: transparent; color: var(--ink-5); cursor: pointer; opacity: 0;
+}
+.etd-sm-row:hover .etd-sm-del { opacity: 1; }
+.etd-sm-del:hover { background: var(--surf-4); color: var(--ink); }
+.etd-sm-new {
+  display: flex; align-items: center; gap: var(--sp-2);
+  flex: 0 0 auto;
+  padding: var(--sp-3);
+  border: 0; border-top: 1px solid var(--line);
+  background: transparent; color: var(--ink-3);
+  font-family: inherit; font-size: var(--fs-11); cursor: pointer;
+}
+.etd-sm-new:hover { background: var(--surf-2); color: var(--ink); }
+
+/* Build / Plan 模式切换：与权限下拉同族，但 Plan 时用虚线边框 ——
+   「现在不会动画布」这件事必须看得出来，不能只靠一个小图标 */
+/* 底栏控件 —— 对齐 WorkBuddy 的 `[class*=modeButton]` / `[class*=trigger]`：
+   胶囊形（radius 20px）、无边框、透明底、13px/500、hover 变底色。
+   ETD 面板窄，尺寸缩到 26px / 13px 圆角，但形状与交互反馈一致。 */
+.etd-ai2-mode {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-mode:hover { background: var(--surf-2); color: var(--ink); }
+/* Plan 态：WorkBuddy 的模式按钮选中时是 `bg-hover` + 主色字，不换底色块。 */
+.etd-ai2-mode.is-plan { color: var(--ink); background: var(--surf-2); }
+
+/* 斜杠命令提示：贴在输入框上方 */
+.etd-ai2-cmds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.etd-ai2-cmd {
+  height: 22px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--surf-2);
+  color: var(--ink-3);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 9.5px;
+  cursor: pointer;
+}
+.etd-ai2-cmd:hover { background: var(--surf-3); color: var(--ink); }
+
+/* 写操作确认卡：工具在这里真的停住等一个答复。
+   WorkBuddy 的对应形态是 `cb-task-tool-item-inner`：**左侧一根 2px 竖线**
+   （时间线语义）+ 右侧的审批图标（`cb-task-approval-buttons` 的 ✓ / ✕，14px、
+   opacity .7 → hover 1）。所以这里不用卡片底色，用竖线分界。 */
+.etd-ai2-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: var(--sp-2);
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--accent-line);
+}
+.etd-ai2-ask-t {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-11);
+  font-weight: 700;
+  color: var(--ink);
+}
+.etd-ai2-ask-d {
+  margin: 0;
+  max-height: 96px;
+  overflow: auto;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: var(--ink-3);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.etd-ai2-ask-a { display: flex; align-items: center; gap: var(--sp-2); }
+/* 审批图标按钮：WorkBuddy 的 `cb-task-status-icon` —— 14px、次级色、hover 变主色。 */
+.etd-ai2-ask-a .etd-ai2-ask-ic {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--ink-4);
+  cursor: pointer;
+  opacity: .7;
+  transition: opacity var(--m-hover) var(--ease), background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-ask-a .etd-ai2-ask-ic:hover { opacity: 1; background: var(--surf-2); color: var(--ink); }
+.etd-ai2-ask-a .etd-ai2-ask-ic.on { color: var(--accent); opacity: 1; }
+.etd-ai2-ask-a button:not(.etd-ai2-ask-ic) {
+  height: 22px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surf);
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: var(--fs-10);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-ask-a button:not(.etd-ai2-ask-ic):hover { background: var(--surf-2); color: var(--ink); }
+
+/* 「按需求自动选择」开关行 */
+.etd-sk-auto {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px 6px;
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+  cursor: pointer;
+}
+.etd-sk-auto input { accent-color: var(--accent); }
+.etd-sk-auto-t { font-size: var(--fs-11); font-weight: 700; color: var(--ink); }
+.etd-sk-auto-d { font-size: 9.5px; color: var(--ink-5); }
+
+/* AI 的提问卡：选项卡 + 「其他」自由输入（task 3，opencode question tool） */
+/* AI 的提问卡（ask_user_question）—— 对齐 WorkBuddy 的 `ask-user-question--completed`：
+   标题行是「14px 图标 + 标题（次级色、14px/1.75）+ 右侧折叠箭头」，
+   箭头默认透明、hover 或展开时才显现，展开时从 -90deg 转正。
+   整块**不用卡片底色**（WorkBuddy 的 padding 是 0，只靠排版分层）。 */
+.etd-ai2-ask-q {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0 var(--sp-5) var(--sp-3);
+}
+.etd-ai2-ask-q-t {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  line-height: 1.75;
+  color: var(--ink-3);
+}
+.etd-ai2-ask-q-i {
+  flex: 0 0 auto;
+  width: 16px; height: 16px;
+  display: grid; place-items: center;
+  border-radius: 99px;
+  background: var(--accent); color: var(--accent-ink);
+  font-size: 10px; font-weight: 800;
+}
+.etd-ai2-ask-q-opts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.etd-ai2-ask-q-opts button {
+  min-height: 26px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--surf);
+  color: var(--ink-2);
+  font-family: inherit; font-size: var(--fs-11);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease), transform var(--m-press) var(--ease-spring);
+}
+.etd-ai2-ask-q-opts button:hover { background: var(--surf-3); color: var(--ink); }
+.etd-ai2-ask-q-opts button:active { transform: scale(.97); }
+.etd-ai2-ask-q-other { border-style: dashed !important; color: var(--ink-4) !important; }
+.etd-ai2-ask-q-free { display: flex; flex-direction: column; gap: var(--sp-2); }
+.etd-ai2-ask-q-free textarea {
+  width: 100%;
+  padding: var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surf);
+  color: var(--ink);
+  font-family: inherit; font-size: var(--fs-11);
+  resize: vertical;
+}
+
+/* 消息动作条：复制 / 撤回 / 重新生成（助手），复制 / 编辑重发（用户）。
+ *
+ * 位置对齐 WorkBuddy 的 `_userMessageToolbar`：`top:100%; right:0` ——
+ * **浮在气泡下方**，不进布局。旧实现是一行常驻的 20px flex 子项：
+ * 每条回答下面都留一条空行（动作条 opacity:0 但高度还在），对话越长越散；
+ * 用户消息那枚编辑按钮更是绝对定位**压在正文右下角**上。
+ *
+ * 三条交互纪律：
+ *   1. 平时 `opacity:0` + `pointer-events:none` —— 不可见时也不能挡住下一条消息的点击。
+ *   2. `.etd-ai2-turn:hover` **或** `:focus-within` 才显现。只写 hover 的话，
+ *      键盘 tab 到一个 opacity:0 的按钮上，屏幕上什么都不会变（焦点黑洞）。
+ *   3. 24px 命中区、14px 图标。20px/11px 那套在 4dp 网格上偏小，
+ *      图标字（↺ ↻）还会随语言行高上下跳。
+ *
+ * 浮层要一张不透明的底：它压在**下一条消息的正文**上，透明图标会和别人的字叠在一起。
+ * 用 --surf-2 + hairline 而不是投影 —— 投影在区 0 是被禁的（depth.test.ts）。
+ */
+.etd-ai2-acts {
+  display: flex;
+  gap: 2px;
+  justify-content: flex-end;
+}
+.etd-ai2-turn > .etd-ai2-acts {
+  position: absolute;
+  /*  `-1px` 不是为了好看：动作条悬在气泡**下面**，若与气泡留出 2px 缝隙，
+     鼠标从正文往下移时会先离开 `.etd-ai2-turn`（缝隙不属于任何元素），
+     浮条就在手到达之前自己消失了。压 1px 让两者连续。 */
+  top: calc(100% - 1px);
+  right: 0;
+  z-index: 2;
+  padding: 1px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surf-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--m-hover) var(--ease);
+}
+.etd-ai2-turn:hover > .etd-ai2-acts,
+.etd-ai2-turn:focus-within > .etd-ai2-acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+.etd-ai2-acts button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--ink-4);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-turn > .etd-ai2-acts button {
+  width: 24px;
+  height: 24px;
+}
+.etd-ai2-acts button:hover { background: var(--surf-4); color: var(--ink); }
+.etd-ai2-acts button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* 生成中：撤回 / 重生成不可用（见 AiStudio2 的注释 —— 这一轮的历史还在闭包里）。
+   保留位置与图标，只降透明度：按钮**消失**会让浮条宽度跳动，鼠标底下的目标跟着跑。 */
+.etd-ai2-acts button:disabled { opacity: 0.35; cursor: default; }
+.etd-ai2-acts button:disabled:hover { background: transparent; color: var(--ink-4); }
+
+/* 撤回的二次确认。撤回会截掉这条之后的一切，误点一次就是丢上下文，
+   所以先在这里停一下 —— 确认条本身**在流内**（不是浮层）：它需要占位，
+   让用户明确看到「对话会在这里被切断」。
+   层带与颜色同审批条（左侧 2px 强调线），因为它们回答的是同一类问题：
+   「这一步要动你的东西，确定吗」。 */
+.etd-ai2-revert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+  padding: var(--sp-2) 0 var(--sp-2) var(--sp-3);
+  border-left: 2px solid var(--accent);
+  font-size: var(--fs-11);
+  line-height: 1.5;
+}
+.etd-ai2-revert-q { color: var(--ink-3); }
+/* 两个按钮共用一条基样式，靠类名而不是 `.etd-ai2-revert button` ——
+   后者正是 `check-css-specificity` 的 R1 要拦的形状（裸标签祖先 + 同前缀修饰类）。 */
+.etd-ai2-revert-btn {
+  height: 24px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surf);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), border-color var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-revert-btn:hover { background: var(--surf-2); color: var(--ink); }
+.etd-ai2-revert-ok { border-color: var(--accent-line); color: var(--accent-press); font-weight: 700; }
+.etd-ai2-revert-ok:hover { background: var(--accent-soft); color: var(--accent-press); }
+
+/* 没有可渲染内容的助手消息。用一句灰字代替 0 高度的空气泡 ——
+   「这里本来有东西」和「这里什么都没有」必须看得出区别。 */
+.etd-ai2-void {
+  font-size: var(--fs-11);
+  line-height: 1.6;
+  color: var(--ink-5);
+}
+
+/* 出错 —— 对齐 WorkBuddy 的 `error-message-container .cb-error-message__content`：
+   1px 描边 + 8px 圆角 + 内距的**描边卡**，左边一枚红色小图标，文字次级色。
+   不用实心红底 —— 红底会把整块变成「警报」，而这里只是一条失败信息。 */
+.etd-ai2-err {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0 var(--sp-5);
+  padding: var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surf);
+  color: var(--ink-2);
+  font-size: var(--fs-11);
+  line-height: 1.6;
+}
+.etd-ai2-err-i {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+  border-radius: 99px;
+  background: #DC2626;
+}
+
+/* 自动命中项：让用户看见「这一轮自动勾了哪些」 */
+.etd-sk-name.is-auto { color: var(--ink); font-weight: 700; }
+.etd-sk-name.is-auto::after { content: " ·auto"; font-size: 8.5px; font-weight: 600; color: var(--accent); }
+
+/* 写操作审批三态：三个按钮一排（拒绝 / 允许一次 / 始终允许） */
+.etd-ai2-ask-a { flex-wrap: wrap; }
+.etd-ai2-ask-a button.on { background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 700; }
+
+/* 累计用量的清零按钮：11px、默认透明，hover 才显形 */
+.etd-tk-reset{
+  flex:0 0 auto;
+  width:16px;height:16px;
+  display:grid;place-items:center;
+  padding:0;
+  border:0;border-radius:var(--r-xs);
+  background:transparent;color:var(--ink-5);
+  font-size:10px;line-height:1;
+  cursor:pointer;opacity:0;
+  transition:opacity var(--m-hover) var(--ease),background var(--m-hover) var(--ease);
+}
+.etd-tk:hover .etd-tk-reset{opacity:.8}
+.etd-tk-reset:hover{background:var(--surf-3);color:var(--ink);opacity:1}
+
+/* ============================================================================
+   Agent 面板补齐（spec 三~八）—— 全部 `.etd-ai2*` / `.etd-sm*`，追随上方既有合同
+   ============================================================================ */
+
+/* 工具组：连续读取型工具折成一行（opencode/WorkBuddy 的 toolGroup）。
+   结构与单卡同族但**更低一档**：组是容器，里面的卡才是个体。 */
+.etd-ai2-tgroup {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+  overflow: hidden;
+}
+.etd-ai2-tgroup > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 26px;
+  padding: 5px var(--sp-3) 5px var(--sp-4);
+  cursor: pointer;
+  list-style: none;
+  font-size: 9.5px;
+  color: var(--ink-3);
+  user-select: none;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-tgroup > summary:hover { background: var(--surf-3); color: var(--ink-2); }
+.etd-ai2-tgroup > summary::-webkit-details-marker { display: none; }
+.etd-ai2-tgroup-i {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: #10B981;
+}
+.etd-ai2-tgroup[data-open] .etd-ai2-tgroup-i { color: var(--accent); }
+.etd-ai2-tgroup[data-open] .etd-ai2-tgroup-i svg { animation: etd-ai2-spin 1s linear infinite; }
+.etd-ai2-tgroup-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etd-ai2-tgroup-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  border-top: 1px solid var(--line);
+}
+/* 组里的卡不再自己是容器：去掉边框，只留一行内边——组做壳，卡做行 */
+.etd-ai2-tgroup-body .etd-ai2-tcall { border: 0; background: transparent; }
+
+/* 问与答的记录卡（ask_user 完成后的形态）。与提问卡同族：靠排版分层，不用卡底 */
+.etd-ai2-qrec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+}
+.etd-ai2-qrec-q {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  font-size: var(--fs-12);
+  line-height: 1.75;
+  color: var(--ink-2);
+}
+.etd-ai2-qrec-i {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-weight: 800;
+}
+.etd-ai2-qrec-a {
+  padding-left: 24px;
+  font-size: var(--fs-11);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* 有别的选项可选过：一枚元数据小标，告诉展开区里还有什么 */
+.etd-ai2-qrec-opts { margin-left: var(--sp-2); font-size: 9px; color: var(--ink-5); }
+
+/* ui part 通用卡 + artifact 成果卡。降一层底色的描边卡， successes 不抢正文的戏 */
+.etd-ai2-art {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surf-2);
+  padding: var(--sp-2) var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.etd-ai2-art.art { border-color: var(--line-2); }
+.etd-ai2-art-h { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-11); color: var(--ink-2); }
+.etd-ai2-art-i {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-xs);
+  background: var(--accent);
+  color: var(--accent-ink);
+  flex: 0 0 auto;
+}
+.etd-ai2-art-n { font-size: 9px; color: var(--ink-5); }
+.etd-ai2-art-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.etd-ai2-art-list button {
+  min-height: 24px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--surf);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-10);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-art-list button:hover { background: var(--surf-3); color: var(--ink); }
+.etd-ai2-art-payload { font-size: var(--fs-10); color: var(--ink-4); }
+.etd-ai2-art-payload pre {
+  margin: var(--sp-2) 0 0;
+  max-height: 120px;
+  overflow: auto;
+  font-size: 9px;
+  color: var(--ink-3);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 错误分类：net（可重试）把描边染一点红，其余仍是疏淡描边；重试按钮貼右侧 */
+.etd-ai2-err.net { border-color: rgba(220, 38, 38, .35); }
+.etd-ai2-err[data-kind="plain"] .etd-ai2-err-i { opacity: .8; }
+.etd-ai2-err-retry {
+  margin-left: auto;
+  flex: 0 0 auto;
+  min-height: 22px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surf);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-10);
+  cursor: pointer;
+  transition: background var(--m-hover) var(--ease), color var(--m-hover) var(--ease);
+}
+.etd-ai2-err-retry:hover { background: var(--surf-3); color: var(--ink); }
+
+/* 用户消息编辑：一样的圆角输入条，按钮条沿用消息动作条 */
+.etd-ai2-edit { display: flex; flex-direction: column; gap: var(--sp-2); }
+.etd-ai2-edit textarea {
+  width: 100%;
+  padding: var(--sp-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surf);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-11);
+  resize: vertical;
+}
+/* 编辑态那一条动作条在自己的输入框里，不是 turn 的直接子项 → 不受浮条的
+   `opacity:0 / position:absolute` 影响，天然常显。`.on` 只说明语义，不再需要样式。 */
+/* 同一条消息的历史问法：‹ 2/3 ›，等宽数字避免翻页跳动。
+   它住在动作条里（见 `.etd-ai2-acts`）：绝对定位到正文右下角的老做法会
+   盖住最后一行字，而那块地方正是用户最想读的。 */
+.etd-ai2-variants {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding-right: 2px;
+  color: var(--ink-4);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.etd-ai2-variants button {
+  width: 14px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink-4);
+  cursor: pointer;
+  font-size: 10px;
+  line-height: 1;
+}
+/* 动作条把按钮放大到 24px；这一对箭头保持紧凑 —— 它不是动作，是翻页器 */
+.etd-ai2-turn > .etd-ai2-acts .etd-ai2-variants button { width: 16px; height: 24px; }
+.etd-ai2-variants button:hover { background: transparent; color: var(--ink); }
+
+/* Agent 模式：三态循环的第三个态。图标点亮 + 「带工具」的骨架感 */
+.etd-ai2-mode.is-agent { color: var(--ink); background: var(--surf-2); }
+.etd-ai2-mode[data-mode="agent"]::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+}
+
+/* 会话菜单：搜索行 + 分组标。new 在头部**置顶**（opencode 顺序：先动作，再列表） */
+.etd-sm-search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 var(--sp-2) var(--sp-1);
+  padding: 3px var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surf-2);
+  color: var(--ink-5);
+}
+.etd-sm-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-11);
+}
+.etd-sm-search input:focus { outline: none; }
+.etd-sm-search input::placeholder { color: var(--ink-5); }
+.etd-sm-new {
+  margin: 0 var(--sp-2) var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+.etd-sm-group {
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
+  font-size: 8.5px;
+  letter-spacing: var(--tr-label);
+  text-transform: uppercase;
+  color: var(--ink-5);
+}
+
+/* 降级（逐项精确，不整组麻痹）：运行的旋转换成不转、脉冲静掉 */
+html[data-motion="reduced"] .etd-ai2-tcall-i svg,
+html[data-motion="reduced"] .etd-ai2-tgroup-i svg { animation: none; }
+html[data-motion="reduced"] .etd-ai2-variants { transition: none; }

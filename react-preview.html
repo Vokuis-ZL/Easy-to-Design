@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ETD · preview</title>
+<!--
+  预览宿主页（Vite 的第二个入口，配套 src/react-preview/main.tsx）。
+
+  这一页**刻意不引主应用的任何样式**：主文档的令牌一旦进来，用户写的 TSX 就会被
+  我们的皮肤染色，预览出来的不是它自己的样子。所以这里只有白底 + 一个 #root。
+
+  它曾经缺失：`vite.config.ts` 的 `rollupOptions.input` 引用了它，`ReactPreviewFrame`
+  的 iframe 也指向 `./react-preview.html` —— 少了这个文件，`vite build` 直接失败，
+  TSX 预览则永远是一个 404 的空白框。
+-->
+<style>html,body{margin:0;height:100%;background:#fff;color-scheme:light}#root{height:100%}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/react-preview/main.tsx"></script>
+</body>
+</html>

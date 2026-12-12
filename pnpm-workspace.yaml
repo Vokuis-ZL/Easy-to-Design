@@ -1,0 +1,5 @@
+allowBuilds:
+  esbuild: true
+hoist: false
+strictPeerDependencies: false
+confirmModulesPurge: false

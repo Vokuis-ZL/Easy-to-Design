@@ -1,0 +1,581 @@
+/**
+ * 灵感库的 Tailwind 4 入口。**唯一**的 Tailwind 样式来源。
+ *
+ * ── 为什么是独立入口而不是给 ETD 全量上 Tailwind ──
+ * ETD 自己的 `styles.css` + `ui/*.css`（约 350KB 纯 CSS）由三个机器守卫绑定：
+ * `check-css-vars`（var() 必须有声明）、`check-css-ownership`（类名单一主人）、
+ * `check-css-specificity`（特异性预算）。它们只扫那 6 个文件，所以本文件里的
+ * Tailwind 层对它们完全不可见 —— 两套体系互不干扰。
+ *
+ * `source(none)` 是**关键**：它关掉 Tailwind 自动扫描全项目的行为。
+ * 裸写 `@source` 是「追加」而不是「限定」，那样 ETD 自己的 class 也会被扫进来，
+ * 既浪费产物又容易和 `--r-*` / `--ink*` 那套令牌撞名。
+ */
+@import 'tailwindcss' source(none);
+
+/** 只扫灵感库子树。相对于本文件，即 `src/inspiration/**`。 */
+@source '../';
+
+/**
+ *  `--ease-spring` 在 ETD 里**同名、不同值**，且不能共存。
+ *
+ * ETD 的 `--ease-spring: cubic-bezier(.34,1.3,.64,1)`（超冲弹簧，位移/缩放/旋转专用）
+ * 是全局动效手感的来源。Tailwind 的 `@theme` 会把下面这个 `--ease-spring` 也写成
+ * `:root { --ease-spring: … }`，谁后加载谁赢 —— 本文件在 `styles.css` **之后** import，
+ * 于是 ETF 的 `linear()` 弹簧会**静默覆盖 ETD 全局**，整个应用的回弹手感当场消失。
+ * AGENTS.md 记过一次同族事故（shell.css 自造了一个「假 spring」，值和 `--ease-out` 一样，
+ * 结果全项目从来没出现过真正的回弹）。这里改名彻底断掉复发路径。
+ *
+ * 内容文件没有用到 `ease-spring` utility，所以改名对那批资产零代价。
+ */
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Space Grotesk Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --atlas-bg: #000000;
+  --atlas-bg-alt: #010101;
+  --atlas-surface: #040303;
+  --atlas-surface-2: #0b0a09;
+  --atlas-elevated: #141413;
+  --atlas-border: #1e1d1b;
+  --atlas-border-strong: #656361;
+  --atlas-fg: #f7f7f6;
+  --atlas-muted: #a5a4a3;
+  --atlas-subtle: #81807f;
+  --atlas-primary: #ccbaa7;
+  --atlas-primary-fg: #0c0805;
+  --atlas-primary-soft: #211910;
+  --atlas-accent: #e5b37a;
+  --atlas-accent-fg: #170d03;
+  --atlas-accent-soft: #291600;
+  --atlas-ring: #a39687;
+  --atlas-success: #83dc97;
+  --atlas-success-fg: #001204;
+  --atlas-warning: #f5b75b;
+  --atlas-warning-fg: #160b00;
+  --atlas-danger: #ffaba3;
+  --atlas-danger-fg: #1f0303;
+  --atlas-info: #7bcfff;
+  --atlas-info-fg: #000f1a;
+  --atlas-overlay: rgb(0 0 0 / 0.72);
+  --atlas-shadow: rgb(0 0 0 / 0.62);
+  --atlas-grid: rgb(247 247 246 / 0.055);
+  --atlas-radius: 6px;
+  --atlas-radius-sm: 3px;
+  --atlas-radius-lg: 9.6px;
+  --atlas-radius-pill: 42px;
+  --atlas-grain: 0.5;
+  --atlas-font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --atlas-font-display: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui,
+    sans-serif;
+  --atlas-font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --atlas-density: 1;
+}
+
+:root[data-density='compact'] {
+  --atlas-density: 0.82;
+}
+
+:root[data-mode='light'] {
+  --atlas-overlay: oklch(0.2 0.01 250 / 0.4);
+  --atlas-shadow: oklch(0.2 0.02 250 / 0.13);
+}
+
+@theme inline {
+  --color-bg: var(--atlas-bg);
+  --color-bg-alt: var(--atlas-bg-alt);
+  --color-surface: var(--atlas-surface);
+  --color-surface-2: var(--atlas-surface-2);
+  --color-elevated: var(--atlas-elevated);
+  --color-line: var(--atlas-border);
+  --color-line-strong: var(--atlas-border-strong);
+  --color-fg: var(--atlas-fg);
+  --color-muted: var(--atlas-muted);
+  --color-subtle: var(--atlas-subtle);
+  --color-primary: var(--atlas-primary);
+  --color-primary-fg: var(--atlas-primary-fg);
+  --color-primary-soft: var(--atlas-primary-soft);
+  --color-accent: var(--atlas-accent);
+  --color-accent-fg: var(--atlas-accent-fg);
+  --color-accent-soft: var(--atlas-accent-soft);
+  --color-ring: var(--atlas-ring);
+  --color-success: var(--atlas-success);
+  --color-success-fg: var(--atlas-success-fg);
+  --color-warning: var(--atlas-warning);
+  --color-warning-fg: var(--atlas-warning-fg);
+  --color-danger: var(--atlas-danger);
+  --color-danger-fg: var(--atlas-danger-fg);
+  --color-info: var(--atlas-info);
+  --color-info-fg: var(--atlas-info-fg);
+
+  --font-sans: var(--atlas-font-sans);
+  --font-display: var(--atlas-font-display);
+  --font-mono: var(--atlas-font-mono);
+
+  --radius-xs: calc(var(--atlas-radius-sm) * 0.7);
+  --radius-sm: var(--atlas-radius-sm);
+  --radius-md: var(--atlas-radius);
+  --radius-lg: var(--atlas-radius-lg);
+  --radius-xl: calc(var(--atlas-radius-lg) * 1.2);
+  --radius-pill: var(--atlas-radius-pill);
+
+  --shadow-xs: 0 1px 2px var(--atlas-shadow);
+  --shadow-sm: 0 2px 6px -1px var(--atlas-shadow), 0 1px 2px var(--atlas-shadow);
+  --shadow-md: 0 8px 20px -6px var(--atlas-shadow), 0 2px 6px -2px var(--atlas-shadow);
+  --shadow-lg: 0 24px 48px -16px var(--atlas-shadow), 0 8px 16px -8px var(--atlas-shadow);
+  --shadow-glow: inset 0 0 0 1px var(--atlas-border-strong);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* 改名理由见本文件顶部：与 ETD 的 --ease-spring 同名不同值，不能共存 */
+  --atlas-ease-spring: linear(
+    0,
+    0.006,
+    0.025 2.8%,
+    0.101 6.1%,
+    0.539 18.9%,
+    0.721 25.3%,
+    0.849 31.5%,
+    0.937 38.1%,
+    0.968 41.8%,
+    0.991 45.7%,
+    1.006 50.1%,
+    1.015 55%,
+    1.017 63.9%,
+    1.001
+  );
+}
+
+/**
+ * `@layer base` 在 Tailwind 里是**全局**层。这里整块收进 `.etd-ins` 作用域，
+ * 因为库外的一切（ETD 外壳、画布、面板）都必须继续由自己的 CSS 控制。
+ *
+ * 被移出作用域的三条，以及原因：
+ *  · `body { background / color / font-family / overflow-x }` —— 直接删。
+ *    留着会把 ETD 整个外壳刷成纯黑 + ETF 字体，是最明显的一处串色。
+ *  · `html { scroll-behavior: smooth }` —— 删。ETD 的 dock / 画布 / 检��器各有自己的
+ *    滚动容器，被平滑化后拖拽与滚轮都会带上一段动画，手感直接坏掉。
+ *  · `html { color-scheme }` —— 删。外壳深浅由 `html[data-shell]` 决定，
+ *    这里再写一次会和 `applyShellPref` 打架。
+ */
+@layer base {
+  .etd-ins * {
+    border-color: var(--atlas-border);
+  }
+
+  .etd-ins[data-mode='light'] {
+    color-scheme: light;
+  }
+
+  .etd-ins {
+    color: var(--atlas-fg);
+    font-family: var(--atlas-font-sans);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'ss01';
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .etd-ins :focus-visible {
+    outline: 1px solid var(--atlas-ring);
+    outline-offset: 1px;
+    border-radius: var(--atlas-radius-sm);
+  }
+
+  .etd-ins ::selection {
+    background-color: color-mix(in oklab, var(--atlas-primary) 32%, transparent);
+    color: var(--atlas-fg);
+  }
+
+  .etd-ins ::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+  }
+
+  .etd-ins ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .etd-ins ::-webkit-scrollbar-thumb {
+    background-color: var(--atlas-border-strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+
+  .etd-ins ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--atlas-muted);
+    background-clip: content-box;
+  }
+
+  .etd-ins input,
+  .etd-ins textarea,
+  .etd-ins select,
+  .etd-ins button {
+    font: inherit;
+    color: inherit;
+  }
+
+  .etd-ins code,
+  .etd-ins kbd,
+  .etd-ins samp,
+  .etd-ins pre {
+    font-family: var(--atlas-font-mono);
+  }
+}
+
+@layer components {
+  .atlas-panel {
+    background-color: var(--atlas-surface);
+    border: 1px solid var(--atlas-border);
+    border-radius: var(--atlas-radius);
+  }
+
+  .atlas-frame {
+    background-color: var(--atlas-surface);
+    border: 1px solid var(--atlas-border);
+    border-radius: var(--atlas-radius);
+  }
+
+  .atlas-frame-inset {
+    box-shadow: inset 0 1px 0 color-mix(in oklab, var(--atlas-fg) 6%, transparent);
+  }
+
+  .atlas-glass {
+    background-color: color-mix(in oklab, var(--atlas-surface) 82%, transparent);
+    backdrop-filter: blur(10px) saturate(120%);
+    -webkit-backdrop-filter: blur(10px) saturate(120%);
+    border: 1px solid var(--atlas-border);
+  }
+
+  .atlas-stage {
+    background-color: var(--atlas-bg-alt);
+  }
+
+  .atlas-stage-crop::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2rem;
+    pointer-events: none;
+    background: linear-gradient(to top, var(--atlas-bg-alt), transparent);
+  }
+
+  .atlas-rule {
+    height: 1px;
+    background-color: var(--atlas-border);
+  }
+
+  .atlas-rule-strong {
+    height: 1px;
+    background-color: var(--atlas-border-strong);
+  }
+
+  .atlas-grid-bg {
+    background-image: linear-gradient(to right, var(--atlas-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--atlas-grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  .atlas-dots-bg {
+    background-image: radial-gradient(var(--atlas-grid) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .atlas-hairline {
+    height: 1px;
+    background-color: var(--atlas-border);
+  }
+
+  .atlas-grain::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: calc(var(--atlas-grain) * 0.12);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
+  }
+
+  .atlas-scroll-x {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .atlas-mask-fade-x {
+    mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+  }
+
+  .atlas-code {
+    font-family: var(--atlas-font-mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    tab-size: 2;
+  }
+
+  .atlas-code pre {
+    margin: 0;
+    padding: 1rem 1.1rem;
+    background-color: transparent !important;
+    overflow-x: auto;
+  }
+
+  .atlas-code code {
+    font-family: inherit;
+    font-size: inherit;
+    display: block;
+    min-width: max-content;
+  }
+
+  .atlas-code .line {
+    display: inline-block;
+    min-height: 1lh;
+  }
+
+  .atlas-code .shiki,
+  .atlas-code .shiki span {
+    color: var(--shiki-fg, inherit);
+    font-style: var(--shiki-font-style, inherit);
+    font-weight: var(--shiki-font-weight, inherit);
+    text-decoration: var(--shiki-text-decoration, inherit);
+  }
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* `html { scroll-behavior: auto }` 被刻意移除：那是在给 ETD 自己的滚动容器开反向开关，
+     而上面的 base 层已经不再声明 `scroll-behavior: smooth`，这里也就没有必要了。 */
+  .etd-ins * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* 暂停开关：ETD 已有自己的 `--motion` 偏好（`html[data-motion="reduced"]`）。
+   这里保留一份库内作用域的，两个开关互不干扰 —— 库内动画归库管，ETD 外壳归 ETD 管。 */
+.etd-ins[data-paused='true'] * {
+  animation-play-state: paused !important;
+}
+
+/*
+ * REVEAL ANIMATIONS MUST NOT BE MERELY PAUSED.
+ *
+ * `atlas-dialog-in`, `atlas-overlay-in`, `atlas-sheet-*-in`, `atlas-pop-in`, `atlas-fade-up`,
+ * `atlas-rise` and the accordion pair all start at `opacity: 0` (or off-screen). Pausing an
+ * animation freezes it on its FIRST frame, so under the pause switch every one of them would
+ * strand and leave a dialog, popover, sheet, tooltip or accordion panel completely invisible —
+ * the element is in the DOM but never paints.
+ *
+ * When motion is off the entrance is skipped outright so the element renders at its resting
+ * state. Looping animations (spin, pulse, shimmer) keep running because they are never driven
+ * by a data-state entrance.
+ */
+.etd-ins[data-paused='true'] [data-state] {
+  animation: none !important;
+}
+
+@keyframes atlas-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes atlas-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes atlas-shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes atlas-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes atlas-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes atlas-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes atlas-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes atlas-sheet-right-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes atlas-sheet-left-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes atlas-sheet-top-in {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes atlas-sheet-bottom-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes atlas-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes atlas-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes atlas-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes atlas-acc-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes atlas-acc-up {
+  from {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}

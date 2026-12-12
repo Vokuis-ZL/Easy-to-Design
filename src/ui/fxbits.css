@@ -1,0 +1,141 @@
+/**
+ * ETD 外壳的微交互反馈。全部规则由本文件拥有，前缀 `.etd-fxb*`。
+ *
+ * 它是 `src/styles.css` 与 `src/ui/*.css` **之后**加载的第六层，也是唯一
+ * 允许写「跨分区装饰」的地方 —— 因为扫光要盖在别家的表面上，不能归属任何一方。
+ *
+ * 三条硬约束在这里的落地方式：
+ *
+ * - **R5.1** 只用三个既有令牌。扫光动的是 `background-position`（paint），
+ *   属「关键帧/过渡类」→ 取 `--ease`；绝不用 `--ease-spring`（那会过冲，
+ *   斜向光带会先冲过头再回来，读起来像卡了一下）。
+ * - **R5.4** 时长全部取语义令牌：hover 反馈 `--m-hover` 100ms、
+ *   火花 `--m-flash` 220ms、扫光 `--m-leave` 180ms。三个都 < 320ms。
+ * - **R5.3** 逐项降级：`prefers-reduced-motion` 与 `html[data-motion="reduced"]`
+ *   **双通道**（系统选择 + 设置面板里的显式开关）。火花完全关掉（纯装饰）；
+ *   扫光保留静态微光（承载「指针在这张卡上」这条信息，抹掉就丢了信号）。
+ *   **没有** blanket 通配规则。
+ */
+
+:root {
+  /* --fxb-glare-* 三件套。浅色：光是「暗背景上的一线亮」，
+     所以用近黑 rgba 画一条极淡的暗带才看得见 —— 白光在 off-white 上不存在。 */
+  --fxb-glare-c: rgba(17, 17, 20, 0.09);
+  --fxb-glare-a: 1;
+  --fxb-glare-r: var(--r-lg);
+  --fxb-glare-dur: var(--m-leave);
+}
+
+/* 降级后的静态微光：把扫光的光斑**停在画面中央**、只留透明度。
+   这样 hover 时仍然有一层「有东西亮了」的提示，但完全不位移。 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fxb-glare-a: 0.55;
+  }
+}
+html[data-motion="reduced"] {
+  --fxb-glare-a: 0.55;
+}
+
+/* 深色外壳：光要反过来 —— 近黑 rgba 在近黑表面上不可见。
+   这是本仓两套外壳差异最大的一处，也是「照抄上游配色必然在深色下失效」的原因。 */
+html[data-shell="dark"] {
+  --fxb-glare-c: rgba(255, 255, 255, 0.13);
+}
+
+/* ============================================================================
+   ClickSpark：按钮按下时炸出的一圈短线
+   ============================================================================
+   结构刻意是「绝对定位的覆盖层」而不是上游那个 `width/height:100%` 的包裹 div ——
+   挂到 `<button>` 上时包裹 div 会成为按钮 flex 布局的一个子项，
+   把 32px 高的顶栏按钮顶变形。canvas 自己 pointer-events:none，
+   覆盖层上的 onClick 冒泡到按钮本体，按钮自己的 handler 不受影响。 */
+.etd-fxb-spark {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.etd-fxb-spark > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 火花颜色：默认继承按钮的文字色。`--accent-ink` 在浅色下是白（配近黑按钮），
+   深色下是近黑（配近白按钮）—— 两套外壳都自动对上，不需要按壳分支。 */
+.etd-fxb-spark {
+  --fxb-spark: currentColor;
+}
+
+/* ============================================================================
+   GlareHover：指针扫过时的一道斜向微光
+   ============================================================================
+   只动 `background-position`（paint，非 layout，符合 R5.2）；
+   背景/边框/圆角一律 `transparent` + `inherit` —— 这个效果是**擦过既有表面**的，
+   它不拥有表面，所以也不能给表面加边。 */
+.etd-fxb-glare {
+  position: relative;
+  overflow: hidden;
+  background: transparent;
+  border: 0 solid transparent;
+  border-radius: var(--fxb-glare-r);
+}
+.etd-fxb-glare::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    var(--gh-angle, -45deg),
+    rgba(0, 0, 0, 0) 60%,
+    var(--fxb-glare-c) 70%,
+    rgba(0, 0, 0, 0) 80%
+  );
+  background-repeat: no-repeat;
+  background-size: var(--gh-size, 250%) var(--gh-size, 250%);
+  /* 静止位在画面外 —— hover 时把它搬进来。搬运而不是淡入，
+     因为「一道光扫过去」本身就是这个效果的语义。 */
+  background-position: -100% -100%;
+  opacity: var(--fxb-glare-a);
+  transition: background-position var(--fxb-glare-dur) var(--ease);
+}
+.etd-fxb-glare:hover::before,
+.etd-fxb-glare:focus-within::before {
+  background-position: 100% 100%;
+}
+/* playOnce：第一次 hover 才有过渡，之后常亮（上游同名行为）。 */
+.etd-fxb-glare-once::before {
+  transition: none;
+}
+.etd-fxb-glare-once:hover::before,
+.etd-fxb-glare-once:focus-within::before {
+  transition: background-position var(--fxb-glare-dur) var(--ease);
+}
+
+/*  R5.3 逐项降级 —— 火花整条关掉（它是纯装饰，按下的信号由
+     `.etd-btn:active{transform:scale()}` 独立提供，不依赖它）。
+     扫光则保留一层静态微光（`--fxb-glare-a` 在上面已降到 .55），
+     但**去掉位移过渡** —— 只留「亮了一下」，没有扫过去。 */
+@media (prefers-reduced-motion: reduce) {
+  .etd-fxb-glare::before {
+    transition: opacity var(--m-press) var(--ease);
+    background-position: 0 0;
+  }
+  .etd-fxb-glare:hover::before,
+  .etd-fxb-glare:focus-within::before {
+    background-position: 0 0;
+  }
+}
+html[data-motion="reduced"] .etd-fxb-glare::before {
+  transition: opacity var(--m-press) var(--ease);
+  background-position: 0 0;
+}
+html[data-motion="reduced"] .etd-fxb-glare:hover::before,
+html[data-motion="reduced"] .etd-fxb-glare:focus-within::before {
+  background-position: 0 0;
+}

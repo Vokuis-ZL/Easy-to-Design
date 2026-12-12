@@ -1,0 +1,863 @@
+/* 右列 = 左 dock 的镜像：一列平铺的实心卡，卡与卡之间只留 --sp-3 的缝。
+   原来这层是「--surf-2 → --surf」的纵向渐变 + 一道 inset 描边 —— 那是**浮层**的底，
+   而检查器卡与代码卡自己已经是不透明实心卡，渐变只会从 8px 的缝里漏出来，
+   读起来像「两块玻璃叠在一起」。Zone-0 的外壳不画底：面板浮在画布上，卡浮在外壳上。 */
+/* 与启动器对齐：--r-lg 20px 而不是 --r-2xl 30px。
+   30px 是「超大圆角」，是漂浮版的语法；启动器里没有一个 30px 圆角。
+   两侧同时打开时，一侧 30px 一侧 20px 会让「它们不是一个东西」变成首要经验。 */
+.etd-right{
+  gap:var(--sp-3);
+  padding:0;
+  background:none;
+  border-radius:var(--r-lg);
+  box-shadow:none;
+}
+/* 右列里的检查器面板 = 去玻璃。
+   左 dock 的等价物在 styles.css：`.etd-sheet .etd-panel{padding:0;border:none;border-radius:0;...}`
+   —— 同一个窗口的两半必须用同一种材质，否则用户会以为装了两个应用。
+   Zone-0 的外壳件不带阴影也不带模糊：**只有浮在画布之上的东西才允许投影**。
+    CodePanel / PromptPanel 仍挂着 `glass` 类，而 floats.css 的 `.glass.etd-panel`
+      那几条带 !important 且加载更晚，所以它们不受这条影响 —— 它们是"浮在画布上"的产物，
+      保留玻璃是对的。去掉 `glass` 的只有检查器自己。 */
+/* 面板里的**嵌套区块**（当前只有「页面滑动跳转」）。
+   它以前复用 `.etd-ins` 面板级类，于是 `.etd-ins h3` / `.etd-ins-geo` /
+   `.etd-ins-lab` 这些后代选择器会一路命中它内部 —— 面板规则渗进区块，
+   面板里再套一个带 padding/gap 的「面板」。独立成类之后互不干扰。 */
+.etd-ins-block{
+display:flex;
+flex-direction:column;
+gap:var(--sp-4);
+font-size:var(--fs-12);
+color:var(--ink-2);
+/*  装订线（2026-10）：它以前**一条 padding 都没有**，于是区块里的标签比
+   `.etd-ins-lead`（抬头）与空态文案少了一个 18px 装订线，两段文字左边缘差 13px。
+   一个面板里所有正文的左边缘必须落在同一条竖线上 —— 差的不是 13px，是"这个面板没对齐"。 */
+padding:0 calc(var(--pad-sec) + var(--sp-2));
+}
+
+.etd-right .etd-panel{
+  padding:0;
+  background:var(--surf);
+  /* 与左 dock 的 `.etd-sheet` 逐项对齐（`--r-xl` + `--line-2`）。
+     同一列里混着 20px 与 24px 两种圆角，两半窗口就又不像同一个软件了。 */
+  border:1px solid var(--line-2);
+  border-radius:var(--r-xl);
+  /*  真黑外壳的「上沿受光」，与左 dock 的 `.etd-sheet` 同一条令牌、同一个理由
+     （见 `styles.css` 的 `--edge-hi`）。区 0 依然无投影。 */
+  box-shadow:var(--edge-hi);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  /*  面板必须**占满整列高度**，与左 dock 的 `.etd-sheet` 同理。
+     原来面板按内容高度收缩（实测视口 1233×873：列高 797、面板只有 340），
+     底下留下 400 多像素的空场 —— 右边看着像「没画完」，
+     而且左右两半一个通高一个不齐，正是「属性栏看起来和画布对不上」的观感来源。
+     `flex:1 1 auto` + `min-height:0` 必须成对写：只写 flex 高度不塌，
+     只写 min-height 面板会被内容撑破、滚动条跑到列外。 */
+  flex:1 1 auto;
+  min-height:0;
+  /*  滚动区**必须留底部余量**（与 `.etd-sheet` 的 `padding-bottom:var(--pad-sec)` 同源）。
+     原来这里是 0，于是滚到底时最后一个分区（截图里的「动效」下面还有一行）
+     被容器下沿**齐刷刷切掉半行** —— 看着像「文字被容器遮挡」，
+     实际是内容被自己的滚动容器裁了。左侧栏有 12px、这边 0，两半不一致。 */
+  padding-bottom:var(--pad-sec);
+}
+.etd-right>.pill{
+  align-self:stretch;
+  display:flex;
+  gap:2px;
+  padding:3px;
+  border-radius:var(--r-pill);
+  background:var(--surf);
+  /* 区 0 外壳**无投影**：`shell.css` 里 `.pill{box-shadow:none}` 是特意去的
+     —— 加回去会让这一排控件读成一串小卡片，且与下方 8px 处的 `.etd-panel`
+     各自画边，两道边挤在一起读作「重叠」。归属守卫拦不住 `.etd-right*`，
+     所以只能靠注释守。 */
+  box-shadow:none;
+}
+.etd-right>.pill button{
+  flex:1;
+  height:30px;
+  padding:0 var(--sp-4);
+  border-radius:var(--r-pill);
+  font-size:var(--fs-12);
+  font-weight:700;
+  color:var(--ink-3);
+  background:transparent;
+  transition:background var(--t) var(--ease),color var(--t) var(--ease),transform 120ms var(--ease-spring);
+}
+.etd-right>.pill button:hover{background:var(--surf-3);color:var(--ink-2)}
+.etd-right>.pill button:active{transform:scale(.96)}
+.etd-right>.pill button.on{
+  background:var(--accent);color:var(--accent-ink);
+  /* 选中 tab 是区 0 里的一个**行**，不是浮层，不该有投影。
+     原来叠了 `var(--sh-2)`（深色 46% 纯黑 + 白环）—— 实测在深色下它比
+     未选中的 tab 高出一圈影，整排 tab 读作「浮在面板上的一串小卡片」。
+     选中已经由 `--accent` 实心底说清楚了，投影是多余的第二重信号。 */
+  box-shadow:none;
+  transition:background var(--t) var(--ease),color var(--t) var(--ease),transform 120ms var(--ease-spring);
+}
+.etd-right>.pill button.on:hover{background:var(--accent-hover)}
+.etd-right>.pill button.on:active{background:var(--accent-press);transform:scale(.96)}
+
+.etd-splitter-grip{background:rgba(0,0,0,.1);transition:background var(--t) var(--ease),height var(--t) var(--ease),box-shadow var(--t) var(--ease)}
+@keyframes etd-ins-sec{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* 轻量入场：只给数量可控的卡片用，绝不给 3802 条网格做 stagger */
+@keyframes etd-ins-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.etd-layer-actions{margin-left:auto;flex:0 0 auto;display:flex;gap:2px}
+
+.etd-ins{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-4);
+  font-size:var(--fs-12);
+  color:var(--ink-2);
+  padding:var(--sp-4) 0 var(--sp-5);
+}
+/* 面板标题降级成 11px 灰色微标签。
+   原来是 `linear-gradient(90deg,var(--accent),var(--accent-hover))` 的黑条 + 负 margin 出血 ——
+   那是**左 dock 分区头**那套重手法的照搬，搬到右面板上就成了"每节一条黑杠"的后台管理感。
+   专业工具的面板标题是安静的：灰、小、字距略开，靠留白而不是黑底来分层。
+    不用 `text-transform:uppercase` —— 界面有 zh/en/ja/ko，强制大写对 CJK 是无意义的
+      （中文没有大小写，日文假名与韩文更会被拉散），只有 .04em 的字距对四种语言都成立。
+    不碰左 dock 的 `.etd-sec-head`：那是另一套（黑底白字 + sticky），
+      check-css-ownership.mjs 与 Sidebar.test.tsx 都在守它。
+   左边距 = 12px 装订线 + 6px 分区内层（`.etd-ins-sec-inner` 的横向 padding），
+   与下面每一行字段的左边缘落在**同一条竖线**上 —— 标题与它的内容必须共用一个装订线。 */
+.etd-ins h3{
+  margin:0;
+  padding:0 calc(var(--pad-sec) + var(--sp-2)) 2px;
+  background:none;
+  color:var(--ink-4);
+  font-size:var(--fs-11);
+  font-weight:800;
+  letter-spacing:var(--tr-eyebrow);
+  line-height:1.5;
+}
+/* 面板抬头：20px 图标 + 标题。多选与单选两个分支共用同一形状，
+   所以"选中 / 多选 / 没选"读起来是同一个面板的几种状态，而不是几个不同的界面。
+   图标是语义锚点：单选用组件自己的 kind 图标（kindicon.ts 的单一真相），多选用 layers。
+   左边距与下面的字段共用同一条装订线（理由见上面 `.etd-ins h3` 的注释）。 */
+.etd-ins-lead{
+  display:flex;
+  align-items:center;
+  gap:var(--sp-3);
+  padding:0 calc(var(--pad-sec) + var(--sp-2));
+  min-width:0;
+}
+.etd-ins-lead-ico{flex:0 0 auto;color:var(--ink-4)}
+.etd-ins-lead h3{
+  min-width:0;
+  padding:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+/* 抬头下面那句"为什么现在是这个界面"。多选态尤其需要：属性栏消失不是 bug。 */
+.etd-ins-lead-hint{
+  margin:0;
+  padding:var(--sp-2) calc(var(--pad-sec) + var(--sp-2)) 0;
+  font-size:var(--fs-11);
+  font-weight:500;
+  line-height:1.6;
+  color:var(--ink-4);
+}
+
+/*  空态一条主句 + 一条副句（高度 ≤96px）：右栏是除画布外最贵的版面，不当展板用。
+    这里**不再有图标**：`.etd-panel h3` 已经是这条面板的标题，再叠大图标就是凑数。
+    文案必须**真的被渲染**（AGENTS.md「死文案」）—— emptyStepPick / emptyStepCommand
+    都在这两句里。
+
+    ⚠️ 类名是 `-placeholder` 而不是 `-empty`：`library.css` 里另有一个
+    `.etd-ins-empty`（灵感库网格的空态，flex 居中 + 1px 虚线 + min-height:160）。
+    两个不同主人的同名规则叠在这一个节点上时，虚线框会把整块右栏画成一个大虚线盒子，
+    而这里想要的是「一段左对齐的灰字」。改名是唯一干净的解法 ——
+    在冲突规则上再加一条覆盖，只会让下一个改样式的人更难判断谁说了算。 */
+.etd-ins-placeholder{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-2);
+  padding:var(--sp-5) calc(var(--pad-sec) + var(--sp-2)) var(--sp-4);
+}
+.etd-ins-placeholder-what{
+  margin:0;
+  font-size:var(--fs-12);
+  font-weight:600;
+  line-height:1.55;
+  color:var(--ink-3);
+}
+.etd-ins-placeholder-hint{
+  margin:0;
+  font-size:var(--fs-11);
+  line-height:1.75;
+  color:var(--ink-4);
+}
+
+:where(.etd-ins)>label,:where(.etd-ins)>div>label{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  min-width:0;
+  font-size:var(--fs-12);
+  font-weight:600;
+  color:var(--ink-3);
+  letter-spacing:var(--tr-meta);
+}
+
+.etd-ins .etd-row{display:flex;flex-wrap:wrap;gap:var(--sp-3);padding:0 var(--pad-sec)}
+
+/* 几何字段用**四轨**固定 grid，而不是靠 flex-wrap 猜。
+   改前是 `label{flex:1 1 118px}` + `flex-wrap:wrap` ——
+   在右面板被压到 304px 时（938px 视口下的正确地板值），
+   两个 label 各自被 input 的固有宽度撑到 233px，超过行宽 257px 的一半，
+   于是永远换行，x/y/w/h 变成四行，检查器长度翻倍；更糟的是**每行各自决定换不换**，
+   四个数字框的标签基线互不对齐，眼睛没法横扫。
+
+   四轨 = 「标签 | 数字框 | 标签 | 数字框」：
+   标签列固定 44px，于是 x/y/w/h 的标签在**任何面板宽度下都落在同一条竖线上**，
+   数字框也永远成对（X 配 Y、W 配 H）—— 这正是 Figma / Sketch 属性面板的做法。
+   minmax(0,1fr) 的 0 不可省：没有它，grid 项的最小尺寸是内容固有宽度，
+   number input 的默认宽度（约 150px）会再次把列撑破。
+   align-items:center 让 11px 标签与 28px 输入框共用一条中线。 */
+.etd-ins-geo{
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr) 44px minmax(0,1fr);
+  gap:var(--sp-2) var(--sp-3);
+  align-items:center;
+  padding:0 var(--pad-sec);
+}
+/* grid 轨道里的标签：右对齐贴着数字框，`ew-resize` 就是拖拽微调的邀请。
+   user-select:none + touch-action:none：否则横向拖动会顺带选中文字 / 被浏览器
+   当成滚动手势吃掉（手机上尤其明显）。
+    这一族**每一个**都真的绑了拖拽（x/y/w/h/圆角）—— 光标是承诺，
+      给一个拖不动的标签发「横向调」手型就是撒谎。 */
+.etd-ins .etd-ins-lab{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  min-width:0;
+  font-size:var(--fs-11);
+  font-weight:700;
+  color:var(--ink-4);
+  letter-spacing:var(--tr-meta);
+  text-align:right;
+  cursor:ew-resize;
+  user-select:none;
+  touch-action:none;
+  border-radius:var(--r-xs);
+  transition:color var(--t-fast) var(--ease),background var(--t-fast) var(--ease);
+}
+.etd-ins .etd-ins-lab:hover{color:var(--accent);background:var(--accent-soft)}
+/* 整行字段：标签与控件都占满四轨。
+   刻意**不用** `:has(>input[type=text])` 自动判定 —— 宽字段远不止文本框
+   （尺寸档、状态、图片 URL、变体、动作编辑器都是），自动判定等于让布局
+   依赖一个浏览器特性；显式 `wide` 类让"这一行是整行"成为可读、可测的事实。 */
+.etd-ins-geo>.wide{grid-column:1 / -1}
+/* 标签只占第一轨、控件吃掉剩下三轨（圆角）：既与 X/W 对齐，又不留半行空格。
+   控件自己就比数字框宽，读数（16 / 24 / 999）不会挤在半栏里。 */
+.etd-ins-geo>.grow{grid-column:2 / -1}
+/* 整行字段的标签在上、控件在下 —— 它和「标签在左」的几何行是两种排布，
+   靠 5px 的 gap + 字体分级区分，不靠缩进。 */
+.etd-ins-geo>label.wide{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  min-width:0;
+  margin-top:var(--sp-2);
+  font-size:var(--fs-11);
+  font-weight:700;
+  color:var(--ink-4);
+}
+:where(.etd-ins .etd-row)>label{flex:1 1 118px;min-width:0}
+
+.etd-ins input:not([type="range"]):not([type="file"]),.etd-ins select{
+  width:100%;
+  min-width:0;
+  height:28px;
+  padding:0 10px;
+  font-size:var(--fs-12);
+  font-weight:600;
+  color:var(--ink);
+  background:var(--surf-2);
+  border:1px solid var(--line-2);
+  border-radius:var(--r-md);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.035);
+  transition:background var(--t) var(--ease),border-color var(--t) var(--ease),box-shadow var(--t) var(--ease),color var(--t) var(--ease);
+}
+.etd-ins input:not([type="range"]):not([type="file"]):hover,.etd-ins select:hover{background:var(--surf);border-color:var(--line-3)}
+.etd-ins input:not([type="range"]):not([type="file"]):focus,.etd-ins select:focus{
+  background:var(--surf);border-color:var(--accent);color:var(--ink);
+  box-shadow:0 0 0 3px var(--accent-ring),inset 0 1px 2px rgba(0,0,0,.03);
+}
+.etd-ins input:not([type="range"]):not([type="file"]):focus-visible,.etd-ins select:focus-visible{
+  outline:2px solid var(--accent-line);outline-offset:1px;
+}
+.etd-ins input::placeholder,.etd-ins textarea::placeholder{color:var(--ink-5);font-weight:500}
+.etd-ins input[type="number"]{
+  font-variant-numeric:var(--tnum);
+  text-align:right;
+  font-weight:700;
+  padding:0 8px;
+}
+.etd-ins input[type="number"]::-webkit-outer-spin-button,
+.etd-ins input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.etd-ins input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+.etd-ins select{
+  padding-right:28px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--ink-2) 50%),linear-gradient(135deg,var(--ink-2) 50%,transparent 50%);
+  background-position:calc(100% - 15px) calc(50% - 1px),calc(100% - 10px) calc(50% - 1px);
+  background-size:5px 5px,5px 5px;
+  background-repeat:no-repeat;
+  cursor:pointer;
+}
+.etd-ins select:hover{background-color:var(--surf)}
+.etd-ins select option{background:var(--surf);color:var(--ink)}
+
+.etd-ins textarea{
+  width:100%;
+  min-height:52px;
+  padding:7px 10px;
+  font-size:var(--fs-12);
+  line-height:1.5;
+  color:var(--ink);
+  background:var(--surf-2);
+  border:1px solid var(--line-2);
+  border-radius:var(--r-md);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.035);
+  resize:vertical;
+  transition:background var(--t) var(--ease),border-color var(--t) var(--ease),box-shadow var(--t) var(--ease);
+}
+.etd-ins textarea:hover{background:var(--surf);border-color:var(--line-3)}
+.etd-ins textarea:focus{background:var(--surf);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.etd-ins textarea:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px}
+
+.etd-ins input[type="file"]{
+  width:100%;
+  height:28px;
+  font-size:var(--fs-12);
+  color:var(--ink-3);
+  background:var(--surf-2);
+  border:1px dashed var(--line-3);
+  border-radius:var(--r-md);
+  padding:0 8px;
+  cursor:pointer;
+  transition:background var(--t) var(--ease),border-color var(--t) var(--ease);
+}
+.etd-ins input[type="file"]:hover{background:var(--surf);border-color:var(--ink-4);border-style:solid}
+.etd-ins input[type="file"]::file-selector-button{
+  font-size:var(--fs-12);
+  font-weight:700;
+  background:var(--surf);
+  color:var(--ink);
+  border:1px solid var(--line-2);
+  border-radius:var(--r-pill);
+  padding:5px 12px;
+  margin-right:10px;
+  cursor:pointer;
+  box-shadow:var(--sh-1);
+  transition:background var(--t) var(--ease),transform 120ms var(--ease-spring);
+}
+.etd-ins input[type="file"]::file-selector-button:hover{background:var(--surf-3)}
+.etd-ins input[type="file"]::file-selector-button:active{transform:scale(.94)}
+
+.etd-ins input[type="range"]{
+  -webkit-appearance:none;appearance:none;
+  width:100%;height:28px;padding:0;margin:0;
+  background:transparent;cursor:pointer;
+  transition:opacity var(--t) var(--ease);
+}
+.etd-ins input[type="range"]:hover{opacity:.92}
+.etd-ins input[type="range"]::-webkit-slider-runnable-track{
+  height:10px;border-radius:var(--r-pill);
+  background:linear-gradient(90deg,var(--surf-5),var(--surf-4));
+  border:1px solid var(--line);
+  transition:background var(--t) var(--ease);
+}
+.etd-ins input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:6px;height:26px;margin-top:-8px;
+  border-radius:var(--r-pill);background:var(--accent);border:none;
+  box-shadow:0 1px 3px rgba(17,17,20,.4),0 0 0 0 var(--accent-ring);
+  transition:transform 160ms var(--ease-out),box-shadow 160ms var(--ease);
+}
+.etd-ins input[type="range"]:hover::-webkit-slider-thumb{transform:scaleY(1.1);box-shadow:0 2px 6px rgba(17,17,20,.45),0 0 0 5px var(--accent-ring)}
+.etd-ins input[type="range"]:active::-webkit-slider-thumb{transform:scaleY(1.2) scaleX(1.4);box-shadow:0 2px 8px rgba(17,17,20,.5),0 0 0 7px var(--accent-ring)}
+.etd-ins input[type="range"]::-moz-range-track{height:10px;border-radius:var(--r-pill);background:var(--surf-5);border:1px solid var(--line)}
+.etd-ins input[type="range"]::-moz-range-thumb{width:6px;height:26px;border-radius:var(--r-pill);background:var(--accent);border:none}
+/* 滑块行比其它行多 6px 上边距：10px 高的轨道 + 26px 高的滑块本身就有 8px 的出血，
+   贴着上面的输入框会读成"两个控件粘在一起"。只动间距，轨道与滑块的观感一行没改。 */
+.etd-ins-geo>input[type="range"]{margin:var(--sp-2) 0}
+
+/* 控件高度 34 → 28：一屏能少滚一屏，是"专业面板"最直接的手感来源。
+   28px 仍在 4 的倍数上，且 > 24px 的最小可点尺寸（按钮不用再靠 padding 撑高）。 */
+/*  `:where()` 见同文件顶部与 `styles.css` 对应规则上的说明：
+   这条是控件**基样式**，必须输给挂在同一标签上的语义类。
+   改前它是 (0,1,1)，压掉了 `.etd-ins-sec-head`(0,1,0) ——
+   于是属性面板的分组头被渲染成「实心 + 1px 边框 + 28px 高的卡片」，
+   用户看到的是「容器一个叠一个」。守卫：`scripts/check-css-specificity.mjs` R1。 */
+:where(.etd-ins) button{
+  height:28px;
+  min-height:28px;
+  padding:0 12px;
+  font-size:var(--fs-12);
+  font-weight:700;
+  color:var(--ink-2);
+  background:var(--surf-2);
+  border:1px solid var(--line-2);
+  border-radius:var(--r-md);
+  box-shadow:0 1px 1px rgba(0,0,0,.03);
+  cursor:pointer;
+  transition:background var(--t) var(--ease),color var(--t) var(--ease),border-color var(--t) var(--ease),box-shadow var(--t) var(--ease),transform 120ms var(--ease-spring);
+}
+.etd-ins button:hover:not(:disabled){background:var(--surf);border-color:var(--line-3);color:var(--ink);box-shadow:none;transform:translateY(-1px)}
+/* 区 0（属性栏）里的按钮：hover 不冒影。`--sh-1` 在深色下是 40% 纯黑 + 白环，
+   而属性栏一屏有几十个按钮，指针扫过时它们逐个浮起 —— 整栏读作「一串小卡片」。
+   抬起感由 `translateY(-1px)` 承担。 */
+.etd-ins button:active:not(:disabled){background:var(--surf-3);transform:scale(.96);box-shadow:none}
+.etd-ins button.on{
+  background:var(--accent);color:var(--accent-ink);border-color:var(--accent);
+  /* 选中行是区 0 里的行，不是浮层。原来叠了 `var(--sh-2)`（深色 46% 黑 + 白环），
+     让选中项在满屏同色行里「鼓」出来一格，读作两层东西叠着。
+     `--accent` 实心底 + 加粗边框已经说清选中。 */
+  box-shadow:none;
+}
+.etd-ins button.on:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover);transform:translateY(-1px)}
+.etd-ins button.on:active:not(:disabled){background:var(--accent-press);transform:scale(.96)}
+.etd-ins button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.etd-swatchwrap,.etd-swatches{
+  display:flex;flex-wrap:wrap;gap:var(--sp-4);
+  padding:2px var(--pad-sec);
+}
+.etd-sw{
+  width:30px;height:30px;
+  border-radius:var(--r-pill);
+  cursor:pointer;
+  border:2px solid var(--surf);
+  box-shadow:0 0 0 1px var(--line-2),var(--sh-1);
+  transition:transform 160ms var(--ease-out),box-shadow var(--t) var(--ease),outline-color var(--t) var(--ease);
+  outline:2px solid transparent;outline-offset:2px;
+}
+.etd-sw:hover{transform:translateY(-2px) scale(1.06);box-shadow:0 0 0 1px var(--accent-line)}
+/* 色板静止时只有 1px ring（`--sh-1` 是 4%/40% 的极淡影，可视为 ring）；
+   hover 原来升到 `--sh-3`（深色 54% 纯黑 + 24px 模糊）。
+   一排色板被扫过时逐个「鼓」出黑影，在属性栏里读作容器叠着容器。
+   区 0 里区分 hover 只需要 ring 变色 + 抬起，影是多余的第三重信号。 */
+.etd-sw:active{transform:scale(.92)}
+/*  选中同理：只留 1px 实心环，不叠 `--sh-2`。 */
+.etd-sw.on{outline-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.etd-sw:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+.etd-scorebar{
+  height:8px;
+  margin:var(--sp-4) var(--pad-sec) 0;
+  border-radius:var(--r-pill);
+  background:var(--surf-4);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.08);
+  overflow:hidden;
+}
+.etd-scorebar i{
+  display:block;height:100%;
+  border-radius:var(--r-pill);
+  background:linear-gradient(90deg,var(--accent-line),var(--accent));
+}
+
+/* ── 自检面板：压缩版头部 ──────────────────────────────────────
+   分数 / 标签 / 进度条同处一行（进度条 flex 吃掉剩余宽度）；
+   问题列表才是要读的东西，评分块不许多占竖向预算。
+    字号全部走 `--fs-*` 令牌，不许内联半像素值（与全站 8 级整数刻度对齐）。 */
+.etd-lint-score{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--pad-sec) 0}
+.etd-lint-score-n{flex:0 0 auto;font-size:var(--fs-20);font-weight:800;line-height:1;font-variant-numeric:var(--tnum);letter-spacing:var(--tr-display)}
+.etd-lint-score-lbl{flex:0 0 auto;font-size:var(--fs-10);color:var(--ink-4);letter-spacing:var(--tr-eyebrow)}
+.etd-lint-score .etd-scorebar{flex:1 1 auto;min-width:36px;height:6px;margin:0}
+.etd-lint-sevs{display:flex;flex-wrap:wrap;gap:var(--sp-2);padding:var(--sp-3) var(--pad-sec) 0}
+.etd-lint-sevs button{
+  height:22px;padding:0 9px;
+  border:1px solid var(--line-2);border-radius:var(--r-pill);
+  background:var(--surf);color:var(--ink-3);
+  font-size:var(--fs-11);font-weight:600;font-variant-numeric:var(--tnum);
+  cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-lint-sevs button:hover{background:var(--surf-3);color:var(--ink)}
+/*  选中态用 `--accent-soft-2` 而不是实心 `--accent` ——
+   外壳的纪律是「同一时刻只允许一个实心强调」，面板里的筛选器没必要再抢一次。 */
+.etd-lint-sevs button.on{background:var(--accent-soft-2);color:var(--ink);border-color:var(--accent-line)}
+.etd-lint-lede{margin:0;padding:var(--sp-3) var(--pad-sec);font-size:var(--fs-11);line-height:1.55;color:var(--ink-4)}
+.etd-lint-nofilter{padding:0 var(--pad-sec);font-size:var(--fs-12);color:var(--ink-4)}
+.etd-lint-clear{padding:10px 12px;border-radius:var(--r-md);background:var(--surf-2);border:1px solid var(--line-2)}
+.etd-lint-clear-h{font-size:var(--fs-12);font-weight:700;color:#2E9E68}
+.etd-lint-clear-m{margin-top:4px;font-size:var(--fs-11);color:var(--ink-4)}
+.etd-lint-clear-r{margin-top:5px;font-size:var(--fs-10);line-height:1.5;color:var(--ink-5)}
+.etd-issue-t{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--sp-2);font-weight:600}
+.etd-issue-rule{flex:0 0 auto;padding:1px 5px;border-radius:var(--r-xs);background:var(--surf-4);color:var(--ink-3);font-size:var(--fs-10)}
+.etd-issue-ids{margin-top:2px;font-size:var(--fs-10);color:var(--ink-4);font-variant-numeric:var(--tnum)}
+.etd-rulerow{
+  display:flex;align-items:center;gap:var(--sp-3);
+  width:100%;min-height:26px;padding:2px 6px;
+  /* 这三条从组件里的内联 style 搬过来（审计报告 D4：内联样式会绕过令牌与归属守卫）。
+     它是 <button>，不写 border/background 就会被 UA 默认样式接管。 */
+  border:none;background:transparent;text-align:left;cursor:pointer;
+  border-radius:var(--r-sm);
+  font-size:var(--fs-12);
+  color:var(--ink-2);
+  transition:background var(--t) var(--ease),color var(--t) var(--ease);
+}
+.etd-rulerow:hover{background:var(--accent-soft);color:var(--ink)}
+
+.etd-issue{
+  display:flex;gap:var(--sp-3);align-items:flex-start;
+  padding:9px 10px;
+  border-radius:var(--r-md);
+  background:var(--surf-2);
+  border:1px solid var(--line);
+  border-left-width:3px;
+  font-size:var(--fs-12);
+  color:var(--ink-2);
+  cursor:default;
+  animation:etd-ins-rise .2s var(--ease) both;
+  transition:background var(--t) var(--ease),border-color var(--t) var(--ease),transform var(--t) var(--ease-spring),box-shadow var(--t) var(--ease);
+}
+.etd-issue:hover{
+  background:var(--surf);border-color:var(--accent-line);
+  box-shadow:var(--sh-2);
+  transform:translateY(-2px);
+}
+.etd-issue:active{transform:translateY(0) scale(.98);box-shadow:none}
+/* 三档保持可辨识：error 红 / warn 琥珀 / info 蓝 */
+.etd-issue.error{border-left-color:#D93025}
+.etd-issue.warn{border-left-color:#F9AB00}
+.etd-issue.info{border-left-color:var(--accent)}
+.etd-issue .msg{flex:1;min-width:0;white-space:normal;line-height:1.5}
+
+.etd-fixall{
+  background:var(--accent);color:var(--accent-ink);border-color:var(--accent);
+  box-shadow:var(--sh-2);
+  transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),transform 180ms var(--ease-spring);
+}
+/*  选择器要写到 `button.etd-fixall`：`.etd-ins button:hover:not(:disabled)`
+   的特异性是 (0,3,1)，比 `.etd-fixall:hover:not(:disabled)` 的 (0,3,0) 高，
+   于是 hover 时文字被改成 `--ink`（深色下是近白）—— 写在 `--accent-hover`
+   （深色下是纯白）上就是「悬停后字体消失」。加上类型选择器后是 (0,4,1)，稳定赢。 */
+button.etd-fixall:hover:not(:disabled){
+  background:var(--accent-hover);border-color:var(--accent-hover);
+  color:var(--accent-ink);
+  box-shadow:var(--sh-3);
+  transform:translateY(-2px);
+}
+button.etd-fixall:active:not(:disabled){background:var(--accent-press);color:var(--accent-ink);transform:translateY(0) scale(.98);box-shadow:var(--sh-1)}
+.etd-fixall .lbl,.etd-fixall .cnt{color:inherit}
+.etd-fixall .bolt{display:inline-flex;align-items:center}
+.etd-fixall:active:not(:disabled){background:var(--accent-press);transform:translateY(0) scale(.98);box-shadow:var(--sh-1)}
+.etd-fixall:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.etd-col-list{gap:var(--sp-3)}
+.etd-card2{
+  /* 卡片类上调一档：基线 --r-lg（styles.css）→ --r-xl。
+     hover 只动 border/box-shadow/transform，圆角与静态态保持一致（发光环是 box-shadow，不会跟随圆角）。 */
+  border-radius:var(--r-xl);
+  animation:etd-ins-rise .2s var(--ease) both;
+  transition:box-shadow 180ms var(--ease),transform 180ms var(--ease-spring),border-color 180ms var(--ease);
+}
+.etd-card2:hover{
+  transform:translateY(-2px);
+  border-color:var(--accent-line);
+  box-shadow:var(--sh-3),0 2px 6px rgba(0,0,0,.06);
+}
+.etd-card2:active{transform:translateY(0) scale(.98);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.etd-col-list .etd-card2:hover{border-color:var(--accent-line)}
+
+@media (prefers-reduced-motion:reduce){
+  .etd-sw,:where(.etd-ins) button,
+  .etd-pillrow button,.etd-issue,.etd-tree-item,.etd-btn,.etd-close,
+  .etd-ins input:not([type="range"]):not([type="file"]),.etd-ins select,.etd-ins textarea{
+    transition:none;
+  }
+  .etd-tree-item:hover,.etd-sw:hover,.etd-btn:hover,.etd-col-list .etd-card2:hover,
+  .etd-ins button:hover,.etd-pillrow button:hover,.etd-issue:hover{
+    transform:none;
+  }
+  .etd-card2,.etd-issue{animation:none}
+  .etd-card2:hover,.etd-issue:hover{transform:none;box-shadow:none}
+  .etd-fixall{transition:none}
+  .etd-fixall:hover:not(:disabled),.etd-fixall:active:not(:disabled){transform:none}
+}
+
+.etd-iconpick{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;border:1px solid var(--line-2);border-radius:var(--r-lg);padding:8px;background:var(--surf-2)}
+.etd-iconpick button{padding:6px;font-size:var(--fs-17);border-radius:var(--r-md);background:transparent}
+.etd-iconpick button:hover:not(:disabled){background:var(--surf-3)}
+
+.etd-vpick{position:relative;flex:1 1 auto;min-width:0}
+.etd-vpick-btn{width:100%;height:34px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--line-2);border-radius:var(--r-pill);background:var(--surf);cursor:pointer;text-align:left;transition:border-color var(--t) var(--ease),box-shadow var(--t) var(--ease),background var(--t) var(--ease)}
+.etd-vpick-btn:hover:not(:disabled){border-color:var(--line-3);background:var(--surf)}
+.etd-vpick-btn.open{border-color:var(--ink);box-shadow:0 0 0 2px rgba(0,0,0,.1)}
+.etd-vpick-name{flex:1 1 auto;min-width:0;font-size:var(--fs-12);font-weight:600;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.etd-vpick-caret{width:0;height:0;border:4px solid transparent;border-top-color:var(--ink-4);margin-top:3px;flex:0 0 auto}
+.etd-vpick-btn.open .etd-vpick-caret{border-top-color:transparent;border-bottom-color:var(--ink-4);margin-top:-3px}
+.etd-vpick-pop{position:absolute;z-index:220;top:calc(100% + 6px);left:0;right:0;background:var(--surf);border:1px solid var(--line-2);border-radius:var(--r-xl);box-shadow:0 18px 44px rgba(0,0,0,.22);overflow:hidden;animation:etd-pop .16s var(--ease-out) both}
+.etd-vpick-search{padding:8px;border-bottom:1px solid var(--line)}
+.etd-vpick-search input{width:100%;height:30px;border-radius:var(--r-pill);padding:0 12px;background:var(--surf-3);border:1px solid transparent;font-size:var(--fs-12)}
+.etd-vpick-list{max-height:280px;overflow-y:auto;padding:6px}
+.etd-vpick-group-h{padding:6px 8px 4px;font-size:var(--fs-11);font-weight:700;letter-spacing:var(--tr-eyebrow);color:var(--ink-4);text-transform:uppercase}
+.etd-vpick-item{width:100%;display:flex;align-items:center;gap:9px;padding:6px 8px;border:none;border-radius:var(--r-md);background:transparent;cursor:pointer;text-align:left;transition:background var(--t-fast) var(--ease)}
+.etd-vpick-item.cur{background:var(--surf-3)}
+.etd-vpick-item.on{background:var(--ink);color:#fff}
+.etd-vpick-item.on .etd-vpick-item-name{color:#fff}
+.etd-vpick-item-name{flex:1 1 auto;min-width:0;font-size:var(--fs-12);font-weight:600;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.etd-vpick-check{width:6px;height:6px;border-radius:var(--r-pill);background:currentColor;flex:0 0 auto}
+.etd-vpick-empty{padding:14px;text-align:center;font-size:var(--fs-12);color:var(--ink-4)}
+.etd-vmark{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;object-fit:contain}
+.etd-vmark-img{border-radius:4px;object-fit:contain}
+.etd-vmark-mono{border-radius:6px;background:var(--surf-4);color:var(--ink-2);font-weight:800;line-height:1;letter-spacing:var(--tr-display)}
+.etd-vpick-item.on .etd-vmark-mono{background:rgba(255,255,255,.2);color:#fff}
+.etd-model-row{display:flex;gap:6px;align-items:center}
+.etd-model-row input{flex:1 1 auto;min-width:0}
+.etd-my-models{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.etd-my-model{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:var(--r-pill);background:var(--surf-3);border:1px solid var(--line);font-size:var(--fs-11);color:var(--ink-2);cursor:pointer;max-width:100%}
+.etd-my-model span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.etd-my-model:hover{background:var(--surf-4)}
+.etd-my-model b{font-weight:700;color:var(--ink-4);font-size:var(--fs-12);line-height:1}
+.etd-my-model:hover b{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.etd-vpick-pop{animation:none}.etd-vpick-item{transition:none}}
+
+.etd-ai-form{display:flex;flex-direction:column;gap:var(--sp-5);padding:var(--sp-5) var(--pad-sec) var(--sp-6)}
+.etd-ai-field{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 auto}
+.etd-ai-field > span:first-child,.etd-ai-field{font-size:var(--fs-12)}
+.etd-ai-field label{font-size:var(--fs-11);color:var(--ink-4);font-weight:600}
+.etd-ai-field input,.etd-ai-field select{width:100%;height:34px;box-sizing:border-box}
+.etd-model-row{display:flex;gap:var(--sp-2);align-items:center;min-width:0}
+.etd-model-row input{flex:1 1 auto;min-width:0}
+.etd-ai-fetch{height:34px;flex:0 0 auto;white-space:nowrap;padding:0 var(--sp-5);border-radius:var(--r-pill);background:var(--surf-3);border:1px solid var(--line-2);font-size:var(--fs-12);font-weight:700;cursor:pointer;transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease)}
+.etd-ai-fetch:hover:not(:disabled){background:var(--surf-4);border-color:var(--line-3)}
+.etd-ai-fetch:disabled{opacity:.5;cursor:default}
+.etd-ai-eye{width:34px;height:34px;flex:0 0 auto;padding:0;border-radius:var(--r-pill);background:var(--surf-3);border:1px solid var(--line-2);cursor:pointer}
+.etd-ai-eye:hover{background:var(--surf-4)}
+.etd-ai-hint{display:flex;align-items:center;gap:6px;font-size:var(--fs-11);color:var(--ink-4);margin-top:-2px}
+.etd-ai-dot{width:6px;height:6px;border-radius:var(--r-pill);background:var(--ink-5);flex:0 0 auto}
+.etd-ai-hint.live .etd-ai-dot{background:var(--ink)}
+.etd-my-models{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;margin-top:-2px}
+.etd-my-models-h{font-size:var(--fs-11);color:var(--ink-4);font-weight:600;width:100%}
+.etd-my-model{max-width:100%}
+.etd-my-model.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.etd-my-model.on b{color:#fff}
+
+/* 品牌网格：只归网格数学（列宽 / 间距 / 装订线），单张卡片在 shell.css。
+   minmax(148px,1fr) 保证每张卡至少放得下「26px 标识 + 品牌名 + 三个圆点」。 */
+.etd-brand-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(148px,1fr));
+  gap:var(--sp-3);
+  padding:0 var(--pad-sec);
+  align-items:start;
+}
+
+/* ── 检查器分区（属性行 + 可折叠）────────────────────────────
+   改之前 Inspector 是 24 个平铺的 .etd-row，没有分组 ——
+   x/y/w/h 这些每秒都碰的属性，和"上传图片""动画时长"混在同一视觉层级。
+   分组规则按**使用频率**排：内容与布局常显，其余默认收起。 */
+
+.etd-ins-sec{
+  border-top:1px solid var(--line);
+}
+.etd-ins-sec:first-of-type{border-top:0}
+
+/* 分区头用按钮而不是 h3 —— 它可点、可聚焦、有 aria-expanded。
+   注意这与左侧 dock 的分区标题（纯标题、不可点）是两种东西，
+   所以类名带 -ins-sec- 而不是复用 dock 的那一族，避免语义混淆
+   （也别在这个文件里写出 dock 的类名：`check-css-ownership.mjs` 会判定
+   「dock 骨架泄漏」—— 它按文本匹配，注释里提到也算）。 */
+.etd-ins-sec-head{
+  display:flex;
+  align-items:center;
+  gap:var(--sp-2);
+  width:100%;
+  padding:var(--sp-3) var(--sp-2);
+  border:none;
+  background:transparent;
+  cursor:pointer;
+  text-align:left;
+  color:var(--ink-3);
+  transition:color var(--t-fast) var(--ease),background var(--t-fast) var(--ease);
+}
+.etd-ins-sec-head:hover{color:var(--ink);background:var(--surf-2)}
+
+.etd-ins-sec-title{
+  font-size:var(--fs-11);
+  font-weight:700;
+  letter-spacing:var(--tr-eyebrow);
+  text-transform:uppercase;
+}
+
+/* 折叠时的摘要（右对齐、灰色、截断）—— 让用户不展开也知道里面有什么 */
+.etd-ins-sec-hint{
+  margin-left:auto;
+  font-size:var(--fs-11);
+  color:var(--ink-4);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:52%;
+}
+
+/* 折叠指示：默认朝右（chevron-right），展开时转 90°。用 rotate 而不是换图标，
+   免得在 DOM 里放两份 SVG。 */
+.etd-ins-caret{
+  flex:0 0 auto;
+  width:14px;
+  height:14px;
+  color:var(--ink-4);
+  transform:rotate(0deg);
+  transition:transform var(--t-fast) var(--ease);
+}
+.etd-ins-sec.open .etd-ins-caret{transform:rotate(90deg)}
+
+/* 折叠用 grid-template-rows:0fr↔1fr —— 这是唯一能过渡的 auto 值。
+   不用 display:none 是因为那会让展开时丢失焦点位置。 */
+.etd-ins-sec-body{
+  display:grid;
+  grid-template-rows:0fr;
+  transition:grid-template-rows var(--t) var(--ease);
+}
+.etd-ins-sec.open .etd-ins-sec-body{grid-template-rows:1fr}
+
+.etd-ins-sec-inner{
+  overflow:hidden;
+  min-height:0;
+  padding:0 var(--sp-2);
+}
+/* 展开时给一点下边距，收起时为 0 —— 用内层 padding 而不是外层 margin，
+   否则 grid 过渡时高度会跳。 */
+.etd-ins-sec.open .etd-ins-sec-inner{padding-bottom:var(--sp-3)}
+
+/* 分区内的次级标题（如"层级"下面那排按钮）。
+   横向 padding 补上 12px 装订线，让它与上下两排按钮的左边缘对齐 ——
+   改前它贴在 6px 的分区内层上，比按钮左移了整整一个装订线，一眼就看出没对齐。 */
+.etd-ins-subhead{
+  font-size:var(--fs-11);
+  font-weight:600;
+  color:var(--ink-4);
+  margin:var(--sp-2) 0 var(--sp-1);
+  padding:0 var(--pad-sec);
+}
+
+/* 说明类长输入（备注 / 上传）占满一行，标签在上、控件在下 ——
+   它们和 x/y 那种"标签在左、控件在右"的紧凑行是两种排布，
+   混在一起会让每行的对齐基线都在漂。
+   同样补上装订线，让它与同一分区里的 .etd-row 共用一条左边缘。 */
+.etd-ins-note{
+  display:block;
+  font-size:var(--fs-12);
+  color:var(--ink-2);
+  padding:0 var(--pad-sec);
+  /*  上下都要留气。这类 note 是**夹在控件与控件之间**的说明文字
+     （「对齐 · Shift 多选…」「点击后什么都不发生」）。只有 padding 没有 margin 时，
+     它会紧贴上方控件，视觉上像上一控件的副标题 —— 实测「对齐…」就紧黏着
+     「本地上传」的文件框，读起来像那个框的一部分。 */
+  margin:var(--sp-2) 0;
+}
+/* 分组说明：与上一组**毫无关系**却紧邻其下时（如「对齐」跟在「本地上传」后面），
+   加大上边距并补一条 hairline，否则两组会被读成一组。
+   `.etd-ins-note-lead` 是加粗的小标题，让「对齐」成为这组的标题而非普通说明。 */
+.etd-ins-note-split{
+margin-top:var(--sp-6);
+border-top:1px solid var(--line);
+padding-top:var(--sp-5);
+}
+.etd-ins-note-lead{
+font-weight:700;
+color:var(--ink-2);
+}
+
+.etd-ins-note textarea,
+.etd-ins-note input[type="file"]{
+  display:block;
+  width:100%;
+  margin-top:var(--sp-1);
+  border-radius:var(--r-md);
+  border:1px solid var(--line-2);
+  padding:var(--sp-2);
+  font-size:var(--fs-12);
+  background:var(--surf);
+}
+
+/* ── AI 面板：视觉收进类，不走内联 style ─────────────────────────
+   内联样式会绕过令牌与归属守卫，字号/间距/圆角就会和旁边两栏不是一套刻度；
+   这里与 `.etd-ins` 的表单语法共用同一套刻度。 */
+.etd-ai-steps{list-style:none;margin:0;padding:0 var(--pad-sec) var(--sp-3);display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.etd-ai-step{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 9px;border-radius:var(--r-pill);
+  font-size:var(--fs-11);font-weight:600;
+  background:var(--surf-2);border:1px solid var(--line-2);color:var(--ink-3);
+}
+.etd-ai-step b{font-size:var(--fs-10);font-weight:700;opacity:.7}
+.etd-ai-step.done{background:var(--accent-soft);border-color:var(--accent-line);color:var(--ink)}
+.etd-ai-step.done b{opacity:1}
+.etd-ai-vendorline{display:flex;align-items:center;gap:6px;min-width:0}
+.etd-ai-vendorcount{flex:0 0 auto;font-size:var(--fs-10);font-weight:700;color:var(--ink-4);white-space:nowrap}
+.etd-ai-vendorgroups{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:3px;font-size:var(--fs-10);color:var(--ink-4)}
+/* 三个开关：等宽列 + 统一行高（第三个不许被挤到第二行、基线必须对齐）。 */
+.etd-ai-toggles{display:flex;flex-wrap:wrap;gap:var(--sp-3) var(--sp-5)}
+.etd-ai-toggle{
+  display:flex;flex-direction:row;align-items:center;gap:6px;
+  font-size:var(--fs-11);color:var(--ink-3);cursor:pointer;white-space:nowrap;
+}
+.etd-ai-toggle input{flex:0 0 auto;margin:0}
+/*  文字色用 `--ink-2`：深色外壳下 `--accent-press` 是近白一类极端值，
+    压在 `--accent-soft`（深色下是 #1E1E23）上会读不出来。 */
+.etd-ai-next{
+  font-size:var(--fs-11);line-height:1.5;
+  color:var(--ink-2);background:var(--accent-soft);
+  border:1px solid var(--accent-line);border-radius:var(--r-md);
+  padding:6px 9px;
+}
+/* 错误色用中调红（两个外壳下都 ≥3:1；`#a11b1b` 这类深红在深色壳下看不见）。 */
+.etd-ai-err{font-size:var(--fs-12);font-weight:600;color:#C2453F}
+.etd-ai-eye{display:inline-flex;align-items:center;justify-content:center;color:var(--ink-3)}
+.etd-ai-eye:hover{color:var(--ink)}
+
+/* ── AI 面板三段式：第一段「连接」可折叠（2026-10）─────────────────
+   "配过一次就再也不用看"的东西（厂商 / 模型 / Key / 地址 / 三个开关）默认收起，
+   把首屏让给"描述需求"。判据是用户当前进度：没填 Key 默认展开，配好了默认收起。
+    收起用 `grid-template-rows:0fr↔1fr`，**不是 display:none** ——
+      后者会让收起后"读取模型"按钮从可访问树里彻底消失，E2E 与读屏都会断。 */
+.etd-ai-conn{margin:0 0 var(--sp-3)}
+.etd-ai-connhead{
+  display:flex;align-items:center;gap:var(--sp-2);
+  width:calc(100% - var(--pad-sec) * 2);margin:0 var(--pad-sec);
+  padding:7px 10px;
+  border:1px solid var(--line-2);border-radius:var(--r-md);
+  background:var(--surf-2);color:var(--ink-2);
+  font-size:var(--fs-12);font-weight:600;text-align:left;cursor:pointer;
+  transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.etd-ai-connhead:hover{background:var(--surf-3);color:var(--ink)}
+.etd-ai-connhead b{flex:0 0 auto;color:var(--ink)}
+.etd-ai-connsub{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-4);font-weight:500}
+.etd-ai-connstate{margin-left:auto;flex:0 0 auto;color:var(--ink-4);font-weight:600}
+/* 状态点：未连接是空心（--line-3），已连接是实心（--ink）。
+   不用绿点 —— 外壳恒定黑白，彩色只留给 AI 厂商 logo。 */
+.etd-ai-conndot{flex:0 0 auto;width:6px;height:6px;border-radius:var(--r-pill);box-shadow:inset 0 0 0 1px var(--line-3)}
+.etd-ai-conndot.on{background:var(--ink);box-shadow:none}
+.etd-ai-concaret{flex:0 0 auto;width:13px;height:13px;color:var(--ink-4);transition:transform var(--m-swap) var(--ease)}
+.etd-ai-conn.open .etd-ai-concaret{transform:rotate(90deg)}
+.etd-ai-connbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--m-swap) var(--ease)}
+.etd-ai-conn.open .etd-ai-connbody{grid-template-rows:1fr}
+.etd-ai-conninner{overflow:hidden;min-height:0}
+html[data-motion="reduced"] .etd-ai-connbody,
+html[data-motion="reduced"] .etd-ai-concaret{transition:none}
+@media (prefers-reduced-motion:reduce){.etd-ai-connbody,.etd-ai-concaret{transition:none}}
+
+/* 开发者头像：正方形裁切，绝不变形（task 6）。
+   object-fit:cover + 固定 1:1 容器 = 任意长宽比的原图都裁成正方形，
+   不会像 background-size:cover 那样在某些内核下露出底色，也不会被拉伸。 */
+.etd-about-avatar-img{
+  flex:0 0 auto;
+  width:44px;height:44px;
+  border-radius:var(--r-pill);
+  object-fit:cover;
+  object-position:center top;
+  border:1px solid var(--line-2);
+  background:var(--surf-3);
+  display:block;
+}

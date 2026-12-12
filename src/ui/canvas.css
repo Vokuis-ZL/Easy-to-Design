@@ -1,0 +1,793 @@
+/* 垂直节奏基线统一到 12px 模块：画布栏与舞台之间留 1 个模块（--sp-5 = 12），
+   与 .etd-main 的上下 12px 内边距落在同一条基线上（见 shell.css 的节奏表）。
+
+   `position:relative` 是**新增**的，且只有一个理由：浮动 HUD（.etd-canvas-hud）
+   绝对定位在画布列的上沿居中，需要一个定位基准。
+    它给 `.etd-stage` 内部的绝对定位层（.etd-trash 等）**没有任何影响** ——
+      那些的基准仍然是 `.etd-stage` 自己（它本来就是 `position:relative`），
+      定位上下文没有被抢走。 */
+.etd-center{
+  gap:var(--sp-5);
+  padding-top:var(--sp-3);
+  position:relative;
+}
+
+/* 画布舞台 = **分区 1 · 画布**（AGENTS.md 景深表）。
+   底色取 `--ui-bg`，与 `.etd-app` 外壳底**同色** —— 画布不再是「一块更亮的板」，
+   而是外壳上被 hairline 圈出来的一个洞：面板浮不进这里，只有画框/HUD/幽灵/度量片浮在上面。
+   （分区 0 外壳 = 纯 --surf 且无投影，分区 2 浮层 = --sh-4 + hairline；
+   舞台本身在分区 1，所以**它不带投影** —— 投影是稀缺资源，只给浮在画布上的东西用。）
+
+    两级网格（不是壁纸）。
+   基线只有一层 24px 的点，密度均匀到读不出"这里有个测量系统"，满屏看下来像贴图。
+   现在加一层 5 倍疏、稍重的点：24px 是细网格（对齐用），120px 是粗网格（读数用）。
+    粗层必须是细层的**整数倍**（120 = 24 × 5）：否则两套点各自漂移，
+      粗点落在细点之间，读出来是"两层花纹"而不是"一张网格"。 */
+.etd-stage{
+  background-color:var(--ui-bg);
+  background-image:
+    radial-gradient(var(--line) 1px,transparent 1px),
+    radial-gradient(var(--line-3) 1.5px,transparent 1.5px);
+  background-size:24px 24px,120px 120px;
+  border:1px solid var(--line-2);
+  border-radius:var(--r-3xl);
+  /* 影子是稀缺资源：舞台自身不带投影（见上面的景深表）。
+     只留一道 inset 环把画布和外壳分开 —— 去掉就"贴"，留着几乎不可见但空间关系成立。 */
+  box-shadow:inset 0 0 0 1px rgba(17,17,20,.05);
+  touch-action:none;
+  transition:background-color var(--t) var(--ease),border-color var(--t) var(--ease);
+}
+
+.etd-stage.dropover{
+  border-color:var(--accent);
+  background-color:var(--accent-soft);
+}
+
+.etd-world{
+  transform-origin:0 0;
+  will-change:transform;
+}
+
+.etd-frame{
+  contain:layout style;
+}
+
+/* 画框名签：padding 3px + 13px 字 → 高约 22px。半边长是 11px，--r-pill 与 --r-md(14px) 都会越过
+   变成药丸，锁定 --r-sm(10px)。name-tag 类元素本来就是"圆角方块"不是药丸。 */
+.etd-frame-label{
+  left:var(--sp-3);
+  padding:3px 10px;
+  border-radius:var(--r-sm);
+  border:1px solid transparent;
+  color:var(--ink-4);
+  cursor:grab;
+  touch-action:none;
+  transition:background var(--t) var(--ease),color var(--t) var(--ease),border-color var(--t) var(--ease),box-shadow var(--t) var(--ease);
+}
+
+/*  标题掉进顶部标尺的遮挡带里时**主动让位**（`labelUnderRuler()` 判定后加的类）。
+
+   为什么必须让位而不是反过来把尺挪开：标尺 `z-index:5` 高于 `.etd-world`，
+   而标题关在 `.etd-world` 的层叠上下文里（`transform` 创建上下文），
+   逃不出尺的下面 —— 画布最上排那一屏的标题会被横条**横切掉上半截**。
+   要让标题赢，就得把 `.etd-world` 整层抬到尺之上，那尺会被屏幕内容盖住、
+   滚动画布时刻度时隐时现，反而更糟。
+   要把尺挪开，就得改 `.etd-world` 的原点，而世界原点 / `toWorld()` /
+   刻度对齐是 AGENTS.md「三套坐标系」里最硬的一条，动它风险远大于收益。
+
+   所以：这一小块 chrome 让位。信息不丢 —— 顶栏的屏幕页签一直显示当前屏名。 */
+.etd-frame-label.under-ruler{
+  opacity:0;
+  pointer-events:none;
+}
+
+.etd-frame-label:hover{
+  background:var(--surf);
+  border-color:var(--accent-line);
+  color:var(--accent);
+  box-shadow:var(--sh-1);
+  transform:translateY(-1px);
+}
+
+.etd-frame-label:active{
+  cursor:grabbing;
+  transition:none;
+  background:var(--surf);
+  box-shadow:var(--sh-2);
+}
+
+.etd-frame-label.sel{
+  background:var(--accent-soft);
+  border-color:var(--accent-line);
+  color:var(--accent);
+  box-shadow:var(--sh-2);
+}
+
+/* 深色画框压在 off-white 舞台上：投影改蓝黑，与表面层同源（重量等价，不再是灰底上的纯黑） */
+.etd-frame-outer{
+  background:#2b2a2e;
+  box-shadow:0 18px 50px rgba(17,17,20,.16),0 0 0 1px rgba(17,17,20,.10);
+  transition:box-shadow 120ms var(--ease);
+  cursor:grab;
+  touch-action:none;
+}
+
+.etd-frame-outer:hover{
+  box-shadow:0 22px 56px rgba(17,17,20,.20),0 0 0 1px rgba(17,17,20,.12);
+}
+
+.etd-frame-outer:active{
+  cursor:grabbing;
+  transition:none;
+}
+
+.etd-frame-outer.sel{
+  box-shadow:0 0 0 3px var(--accent),0 18px 50px rgba(17,17,20,.16);
+}
+
+/* 边框环只在下层：它比屏幕每边大 BEZEL（圆角 R+BEZEL，与屏幕同心同曲率），
+   屏幕上层 z-index 更高，所以环永远不会盖住屏幕内容，只露出 BEZEL 那一圈。
+   不用 overflow 去裁 —— 那会连组件一起裁掉。 */
+.etd-frame-outer{
+  z-index:0;
+}
+
+/* 底边的页高把手。
+   落在边框环那一圈里（BEZEL=10 高，所以给 10px），**不覆盖屏幕内容** ——
+   屏幕最下面那 10px 恰恰是用户最想放东西的地方。
+   z-index 比 .etd-screen 高（=2）所以指针一定落在它身上而不是下面的屏幕上，
+   但因为它只在边框那一圈里，两者不重叠。
+
+   `touch-action:none` 是必须的：不加的话浏览器会把手势吃掉去做页面滚动，
+   表现是「拉不动」—— 这一条踩过。
+
+   视觉默认只有一条 2px 的深色横杠（安静），hover/active 才亮起来 + 变光标，
+   避免 7 套模板一屏就是 7 个抢眼的把手。 */
+.etd-frame-size{
+  position:absolute;
+  /*  高度由 JS 内联成 `calc(12px * var(--inv-z, 1))`，**这里不要再写 height**。
+     写死 px 会被缩放一起缩小：0.25× 时可抓高度只剩 3px，等于抓不住。
+     `--inv-z` 由 `Canvas.tsx` 在 `.etd-world` 上内联（= 1/zoom）。
+     留一条 `min-height` 兜底：`--inv-z` 万一没注入（测试里直接渲染本组件），
+     高度会是 NaN 而整条把手消失。 */
+  min-height:8px;
+  z-index:2;
+  cursor:ns-resize;
+  touch-action:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.etd-frame-size::after{
+  content:"";
+  width:44px;
+  height:3px;
+  border-radius:999px;
+  background:var(--accent);
+  opacity:0;
+  transition:opacity var(--t-fast) var(--ease),width var(--t-fast) var(--ease-spring);
+}
+.etd-frame-size:hover::after{opacity:.55;width:64px}
+.etd-frame-size:active::after{opacity:1;width:88px;transition:none}
+
+.etd-screen{
+  z-index:1;
+  /* 屏幕边界用 `--screen-edge` 令牌，不再硬编码。
+     页面被拉长做成**滚动长页**之后，这条边就是用户判断
+     「屏幕到哪为止 / 内容到哪还算屏内」的唯一依据 —— 它必须随外壳深浅翻向，
+     深色下再画深色的边等于没有边（用户实测看不出滚动屏的边界）。 */
+  box-shadow:inset 0 0 0 1px var(--screen-edge);
+  transition:box-shadow var(--t) var(--ease);
+}
+
+.etd-screen.droptarget{
+  box-shadow:inset 0 0 0 3px var(--accent),inset 0 0 0 6px var(--accent-soft);
+}
+
+/* 安全区参考线（.etd-screen 的第一个子节点）。
+    层级全靠**DOM 顺序**：它与 .etd-comp 同为 position:absolute / z-index:auto，
+   放在最前面就正好压在屏幕底色之上、组件之下 —— 不需要 z-index，
+   一旦给它 z-index 就会跑到组件上面，把选中框压掉。
+   `pointer-events:none` 是硬要求：它一旦吃到指针，屏幕内的框选/拖拽就哑了。
+   圆角在 TSX 里按 `R - 16` 给（与屏幕同心，缩进 16 后曲率同步收 16）。 */
+.etd-safe{
+  position:absolute;
+  inset:16px;
+  border:1px dashed var(--accent-line);
+  pointer-events:none;
+}
+
+.etd-comp{
+  /* M7（2026-10）：选中框的 `box-shadow` 过渡对齐到新刻度 `--m-swap`(140ms)。
+     原来写死 180ms —— 它是这一族里唯一一个没走令牌的时长。
+     选中框"长出来"而不是"啪地出现"，是这一步唯一的视觉变化。 */
+  transition:box-shadow var(--m-swap) var(--ease),opacity var(--t) var(--ease),filter var(--t) var(--ease),transform var(--m-swap) var(--ease-spring);
+}
+
+/* hover 环：accent-line 在 surf-3 上实测 cr 1.69 —— 够淡，只做"这里有个东西"的提示，
+   真正的边界交给下方 6px 蓝色投影。 */
+.etd-comp:hover{
+  box-shadow:0 6px 18px rgba(17,17,20,.16),0 0 0 1px var(--accent-line);
+  transform:translateY(-1px);
+}
+
+/* 选中框三层：2px 纯白隔离环（对 accent cr 6.39，保证蓝环与组件内容不糊在一起）
+   → 4px accent 主环（对 surf-3 舞台 cr 5.60）→ 蓝色投影把选中物抬起来。
+   白环用 --accent-ink 全不透明，不再用 .92 半透 —— 半透会让它吃到舞台的蓝相变灰。 */
+.etd-comp.sel{
+  outline:none;
+  z-index:10;
+  box-shadow:0 0 0 2px var(--accent-ink),0 0 0 4px var(--accent),0 10px 26px rgba(17,17,20,.24);
+  transform:none;
+}
+
+.etd-comp.sel:hover{
+  box-shadow:0 0 0 2px var(--accent-ink),0 0 0 4px var(--accent),0 14px 32px rgba(17,17,20,.30);
+}
+
+.etd-comp.locked{
+  opacity:.72;
+}
+
+.etd-comp.hidden{
+  opacity:.24;
+}
+
+.etd-comp.settle{
+  transition:left .34s var(--ease),top .34s var(--ease),width .34s var(--ease),height .34s var(--ease),border-radius .34s var(--ease),box-shadow var(--t) var(--ease);
+}
+
+.etd-comp:active,
+.etd-comp:active:hover{
+  transition:transform 120ms var(--ease-spring),box-shadow 180ms var(--ease);
+  transform:scale(.98);
+}
+
+.etd-comp-edit{
+  border-radius:var(--r-sm);
+  box-shadow:0 0 0 2px var(--accent-ink),0 0 0 4px var(--accent),var(--sh-3);
+}
+
+.etd-handle{
+  width:10px;
+  height:10px;
+  border-radius:var(--r-xs);
+  border:2px solid var(--accent);
+  background:var(--accent-ink);
+  box-shadow:var(--sh-1);
+  transition:transform var(--t-fast) var(--ease-spring),box-shadow var(--t-fast) var(--ease);
+}
+
+.etd-handle:hover{
+  transform:scale(1.18);
+  box-shadow:0 2px 6px rgba(0,0,0,.24);
+}
+
+/* marquee：填充降到 .22（叠到 surf-3 上 cr 1.39），边框 accent 对填充 cr 4.02 —— 
+   边框主导、填充只做范围提示，底色变浅后不再糊成一片蓝。 */
+.etd-marquee{
+  background:rgba(17,17,20,.22);
+  border:1px solid var(--accent);
+  border-radius:var(--r-xs);
+}
+
+.etd-ghost{
+  will-change:transform;
+  /*  这里不能用 var(--sh-*)：filter:drop-shadow() 只吃「位移+模糊+颜色」，
+     不接受逗号分隔的多层 box-shadow。塞 --sh-3 进去整条 filter 直接失效
+     （它的值是 `0 8px 24px …,0 0 0 1px …`，两层）。 */
+  filter:drop-shadow(0 8px 24px var(--accent-ring));
+}
+
+.etd-ghost-lib{
+  border-color:var(--accent);
+  box-shadow:var(--sh-3);
+}
+
+.etd-canvasbar{
+  padding:6px 10px;
+  gap:var(--sp-1);
+  border-color:var(--line-2);
+  box-shadow:var(--sh-1);
+}
+
+.etd-canvasbar select,
+.etd-canvasbar button,
+.etd-canvasbar input{
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease-spring),box-shadow var(--t-fast) var(--ease);
+}
+
+.etd-canvasbar button:active,
+.etd-canvasbar select:active{
+  transition:none;
+  transform:scale(.96);
+}
+
+.etd-canvasbar button.on{
+  box-shadow:var(--sh-2);
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   浮动画布 HUD（.etd-canvas-hud）—— 浮在舞台上沿居中的一条：
+   画布每多一像素都是用户的，而 chrome 一直在抢。
+
+    本规则必须**排在上面 .etd-canvasbar 规则之后**：元素同时挂着两个类名
+   （`.etd-canvas-hud etd-canvasbar`），两条规则特异性相同（0,1,0），
+   靠同文件内源码顺序取胜。`flex-wrap` / `padding` / `gap` 三条必须在这里显式压一遍，
+      否则基线的 `flex-wrap:wrap` 会让 HUD 在窄视口折行 —— 一折行就不再是"一条"了。
+
+   `.etd-canvasbar` 那个类名不删：按钮皮肤（`button` / `button.on` 的底色与高亮）
+   全仓库都挂在它名下，而 App.test.tsx 直接 `querySelector(".etd-canvasbar")`
+   去取「退出运行」。布局职责则全部搬到这里。
+
+    `transform` 被 `translateX(-50%)` 占用来做居中，**不许**再拿它做 hover 位移
+   （一动整条 HUD 就偏出中心）。hover 只改背景与投影。
+    药丸 28–36px 高：`--r-pill` 不会越界（半边 = 14px，--r-xl 恰好 24 也就到顶了）。
+*/
+.etd-canvas-hud{
+  position:absolute;
+  /*  这个 28 是**相对 `.etd-center`** 算的，不是相对 `.etd-stage` ——
+     HUD 的定位祖先是 `.etd-center`（y=40，紧贴顶栏下沿），而标尺钉在
+     `.etd-stage` 内沿（y=48）。所以要让开标尺，得一起算上中间那道 8px 间隙：
+         8（.etd-center 到 stage 的间隙） + 16（标尺厚） + 4（留白） = 28
+      只写「标尺 16 + 间隙 2」会差 8px，HUD 会压住标尺下缘。
+     改标尺厚度时记得回来核这个值。 */
+  top:28px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:30;
+  display:flex;
+  align-items:center;
+  gap:var(--sp-2);
+  flex-wrap:nowrap;
+  padding:4px;
+  border-radius:var(--r-pill);
+  background:var(--surf);
+  border:1px solid var(--line-2);
+  box-shadow:var(--sh-3);
+  font-size:var(--fs-12);
+  color:var(--ink-2);
+  white-space:nowrap;
+  transition:opacity var(--t) var(--ease),transform var(--t) var(--ease),box-shadow var(--t-fast) var(--ease);
+}
+
+.etd-canvas-hud:hover{
+  box-shadow:var(--sh-4);
+}
+
+/* 基线的 `.etd-canvasbar :is(button,…):hover` 没有 `:not(:disabled)`，
+   于是运行态下被禁用的「安全区」按钮照样浮起底色 —— 这里补回来。 */
+.etd-canvas-hud button:disabled:hover{
+  background:var(--surf-3);
+}
+
+.etd-canvas-hud-body{
+  display:flex;
+  align-items:center;
+  gap:var(--sp-2);
+  min-width:0;
+}
+
+.etd-canvas-hud-name{
+  font-weight:800;
+  padding:0 var(--sp-2) 0 var(--sp-3);
+  max-width:220px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+/* 尺寸读数跟着名字走但退一档：名字是主信息，尺寸是辅助信息 */
+.etd-canvas-hud-size{
+  font-weight:600;
+  color:var(--ink-4);
+  font-variant-numeric:var(--tnum);
+  margin-left:var(--sp-2);
+}
+
+.etd-canvas-hud-div{
+  width:1px;
+  align-self:stretch;
+  margin:2px 2px;
+  background:var(--line-2);
+  flex:0 0 auto;
+}
+
+/* 缩放百分比给固定宽度：连点 +/− 时数字变化不会把整条 HUD 推得左右晃 */
+.etd-canvas-hud-zoom{
+  min-width:42px;
+  text-align:center;
+  font-weight:700;
+  font-variant-numeric:var(--tnum);
+}
+
+/* 收起态：只剩一枚 28×28 的展开钮。
+   用 `display` 切换而不是缩放 —— 缩放要让一整排按钮挤进 28px，
+   等于每帧重排 8 个 flex 项。收起的判据在 TSX（指针离开画布列 1.2s）。 */
+.etd-canvas-hud-toggle{
+  display:none;
+  width:28px;
+  height:28px;
+  padding:0;
+  min-width:28px;
+  align-items:center;
+  justify-content:center;
+  border-radius:var(--r-pill);
+  background:var(--surf-2);
+  border:none;
+  color:var(--ink-2);
+  cursor:pointer;
+  box-shadow:none;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease-spring);
+}
+
+.etd-canvas-hud-toggle:hover{
+  background:var(--surf-4);
+}
+
+.etd-canvas-hud-toggle:active{
+  transform:scale(.94);
+}
+
+.etd-canvas-hud.is-collapsed .etd-canvas-hud-body{
+  display:none;
+}
+
+.etd-canvas-hud.is-collapsed .etd-canvas-hud-toggle{
+  display:inline-flex;
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   选中态尺寸读数（.etd-measure）
+   ────────────────────────────────────────────────────────────────────────────
+    它是 `.etd-world` 的子节点 —— 和 `.etd-frame` / `.etd-comp` 共用同一份
+      `translate(view.x,view.y) scale(view.z)`。定位用的是**世界坐标**
+      （TSX 里已经算成 `page.x + comp.x`），所以它不可能漂移：
+      这里只需要给世界坐标，**不要**再乘一次 view.z / 再减一次 view.x。
+      一旦有人在这里"补偿缩放"，就会立刻与选中框分家。
+
+   `font-size` 在 TSX 里做反向补偿（与 .etd-frame-label 同一套
+   `13 / clamp(view.z)`），下面的 --fs-11 是未缩放时的基准，被内联值覆盖。
+   z-index 高于 .etd-comp.sel(10) / .etd-marquee(29)，否则读数会被框选框压住。 */
+.etd-measure{
+  position:absolute;
+  z-index:31;
+  display:flex;
+  align-items:center;
+  gap:var(--sp-2);
+  padding:2px 7px;
+  border-radius:var(--r-sm);
+  background:var(--surf);
+  border:1px solid var(--line-2);
+  box-shadow:var(--sh-2);
+  color:var(--ink-3);
+  font-size:var(--fs-11);
+  font-weight:600;
+  line-height:1.4;
+  white-space:nowrap;
+  pointer-events:none;
+}
+
+.etd-measure-val{
+  font-variant-numeric:var(--tnum);
+}
+
+.etd-page-tab{
+  transition:background var(--t) var(--ease),color var(--t) var(--ease),border-color var(--t) var(--ease),box-shadow var(--t) var(--ease),transform var(--t-fast) var(--ease-spring);
+}
+
+.etd-page-tab:hover{
+  border-color:var(--accent-line);
+  color:var(--accent);
+  box-shadow:var(--sh-1);
+  transform:translateY(-1px);
+}
+
+.etd-page-tab.on{
+  box-shadow:var(--sh-2);
+}
+
+.etd-splitter-grip{
+  transition:background var(--t) var(--ease),height var(--t) var(--ease),box-shadow var(--t) var(--ease),transform var(--t) var(--ease-spring);
+}
+
+.etd-splitter:hover .etd-splitter-grip{
+  transform:scaleX(1.15);
+}
+
+@media (prefers-reduced-motion:reduce){
+  .etd-comp,
+  .etd-comp.settle,
+  .etd-handle,
+  .etd-frame-outer,
+  .etd-screen,
+  .etd-frame-label,
+  .etd-page-tab,
+  .etd-canvasbar select,
+  .etd-canvasbar button,
+  .etd-canvasbar input,
+  .etd-canvas-hud,
+  .etd-canvas-hud-toggle,
+  .etd-splitter-grip{
+    transition:none;
+  }
+  .etd-comp:hover,
+  .etd-page-tab:hover,
+  .etd-canvas-hud-toggle:active,
+  .etd-splitter:hover .etd-splitter-grip{
+    transform:none;
+  }
+  .etd-comp:active,
+  .etd-comp:active:hover,
+  .etd-handle:hover,
+  .etd-handle:active{
+    transform:none;
+  }
+}.etd-node-input{flex:1 1 auto;min-width:0;height:100%;border:none;outline:none;background:transparent;color:inherit;font:inherit;padding:0;caret-color:var(--accent)}
+.etd-node-input::placeholder{color:var(--ink-4)}
+@media (prefers-reduced-motion:reduce){.etd-node-input{transition:none}}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   画布标尺（.etd-ruler*）
+   ────────────────────────────────────────────────────────────────────────────
+   16px 的 top + left 两条尺，**钉在 stage 的上/左内边**，刻度随画布平移缩放而滑动。
+
+    结构分三层（外 → 内）：
+       .etd-ruler          铺满 stage 的透明定位层（pointer-events:none）
+       ├ .etd-ruler-h/-v   尺带本体：贴容器边缘，因此**一律不加圆角**
+       │  └ .etd-ruler-ticks  刻度层：唯一被 translate(view) 推走的东西
+       └ .etd-ruler-corner  角块：把两条尺带在左上角连起来
+
+    颜色：表面 `--surf`（与外壳 chrome 同档），内缘一道 `--line-2` 发丝线。
+     **不带投影、不带 backdrop-filter** —— 尺是钉在画布边上的，不是浮层。
+     景深表里只有「浮在画布上的东西」（画框 / HUD / 幽灵 / 度量片）配得上影子；
+     尺带又是**贴住 overflow:hidden 容器边缘**的，加圆角只会在边上啃出缺口，
+     加模糊则白吃一层合成层。
+
+    数字与刻度线一律用**屏幕 px**：刻度位置由 JS 写成屏幕坐标，
+     这里绝不给刻度再加任何缩放。文字跟着 zoom 走就不是尺了 ——
+     0.25× 下会糊成一团，3× 下会稀疏到读不出数；刻度线的粗细同理，1px 就该是 1px。
+
+    左上角为什么有一个 36px 方块，而它**自己不需要圆角**：
+     尺带若从 (0,0) 直接铺满，`.etd-stage` 的 --r-3xl(36px) 会把外角咬掉一大块，
+     读起来像「贴歪了」。所以尺带从 `var(--r-3xl)` 起步（正好是圆角结束的地方），
+     空出来的角交给 `.etd-ruler-corner` —— 一个 36×36 的实心方块，
+     外角由 stage 的 `overflow:hidden` + 圆角去修，方块自身**不需要**再加一次圆角
+     （加了反而与 stage 的弧线错开一刀，露出缺口）。
+     它盖住的那一小块画布，正是尺带本来就要盖的 16px 边界的延伸，不是额外代价。
+      改 stage 圆角时要同步这里的 `var(--r-3xl)` —— 两处都写成同一个 token 就是为了这点。
+
+    圆角纪律：三条尺带都贴在 stage 的 overflow:hidden 边上 → 半径 0；
+     刻度线与指针标记是 1px 的**线**而不是面，给圆角只会变成药丸。
+     整族没有一个圆角值，所以也不存在「hover 时圆角跳一下」的可能。
+
+    命名撞车提醒：仓库里已有一个 `.etd-rulerow`（inspector 的「规则行」，
+     基线 + inspector.css 两处）。它与本族**不是同一个类**（CSS 按整 token 匹配，
+     `.etd-ruler` 绝不会命中 `class="etd-rulerow"`），但前缀太像 ——
+     下一个人 grep `ruler` 时极易把两族的声明互相搬。两族语义无关，不要合并。
+*/
+.etd-ruler{
+  position:absolute;
+  inset:0;
+  /* 标尺厚度：h 的高、v 的宽、角的边长共用一个值。
+      值由 `Rulers.tsx` 内联注入（`--ruler-t`），**这里不再写字面量** ——
+     单一真相在 `lib/ruler.ts` 的 `RULER_T`。原因：Canvas.tsx 还要用它判断
+     「某个画框标题会不会掉进尺的遮挡带」（`labelUnderRuler()`），
+     厚度若只存在于 CSS，TS 侧就只能再抄一个 16，那就是第二份真相。 */
+  /* 高于 `.etd-world`（z-index:auto，等价 0），低于 HUD(30) / 拖拽幽灵(40) / 回收站(70)。
+     尺是 chrome，要盖住画布内容；但它绝不能盖住拖拽与命中的东西。
+      代价：关在 `.etd-world` 层叠上下文里的**画框标题**逃不出尺的下面
+     （transform 创建上下文），所以最上排那一屏的标题会被横条切掉。
+     修法是让标题主动让位（`.etd-frame-label.under-ruler`），不是把尺挪开 ——
+     挪尺要动 `.etd-world` 原点，而世界原点 / `toWorld()` / 刻度必须严格对齐。 */
+  z-index:5;
+  /* 装饰层：绝不能吃掉一次拖拽，也不能进入回收站的 elementFromPoint 命中判定 */
+  pointer-events:none;
+  user-select:none;
+  color:var(--ink-4);
+  font-size:var(--fs-11);
+}
+
+.etd-ruler-h{
+  position:absolute;
+  /*  必须是 `0`，不能是 `--r-3xl`（36px）。
+     `.etd-world` 是 `position:absolute; left:0; top:0`，它的原点就是 stage 的
+     **padding box 左上角**；而绝对定位的 `.etd-ruler-h` 同样相对 padding box 定位。
+     所以要让刻度与画布内容**同一零点**，这里就必须是 0。
+     原来写 36px 是为了让出一块左上角空地，结果整条标尺**整体偏 36px**：
+     实测世界 x=1040 的内容在屏幕 312，而标尺上「1040」那个刻度落在 349。
+     标尺读数全线对不上内容边缘 —— 这是比「看着挤」严重得多的问题。 */
+  left:0;
+  right:0;
+  top:0;
+  height:var(--ruler-t, 16px);
+  overflow:hidden;
+  background:var(--surf);
+  border-bottom:1px solid var(--line-2);
+}
+
+.etd-ruler-v{
+  position:absolute;
+  left:0;
+  /* 同上：必须是 0，才能与 `.etd-world` 共用同一个零点 */
+  top:0;
+  bottom:0;
+  width:var(--ruler-t, 16px);
+  overflow:hidden;
+  background:var(--surf);
+  border-right:1px solid var(--line-2);
+}
+
+/* 刻度层：横轴铺满高度、竖轴铺满宽度（只给定位基准，刻度自己定位）。
+   `will-change:transform` 让平移/缩放只走合成器 —— pan 一次不动一次重排。 */
+.etd-ruler-h .etd-ruler-ticks{
+  position:absolute;
+  left:0;
+  top:0;
+  height:100%;
+  will-change:transform;
+}
+
+.etd-ruler-v .etd-ruler-ticks{
+  position:absolute;
+  left:0;
+  top:0;
+  width:100%;
+  will-change:transform;
+}
+
+/* 刻度线：横轴从尺带下缘往上长、竖轴从尺带上缘往右长（都朝画布内侧，
+   与 Figma / Sketch 一致 —— 刻度指向内容，而不是指向边缘）。 */
+.etd-ruler-tick{
+  position:absolute;
+  width:1px;
+  background:var(--line-3);
+}
+
+.etd-ruler-h .etd-ruler-tick{
+  bottom:0;
+  height:6px;
+}
+
+.etd-ruler-v .etd-ruler-tick{
+  left:0;
+  top:0;
+  width:6px;
+  height:1px;
+}
+
+/* 主刻度更实一点。`--ink-5` 在 `--surf` 上实测 cr 3.18：刻度线是装饰不是正文，
+   按 AGENTS.md 的装饰下限（≥2.0）判，不按 4.5:1 判。
+    不许再降档到 `--line-3`：那条在 1px 宽度上与尺带底色几乎同值，刻度会消失。 */
+.etd-ruler-tick.is-major{
+  background:var(--ink-5);
+}
+
+.etd-ruler-h .etd-ruler-tick.is-major{
+  height:9px;
+}
+
+.etd-ruler-v .etd-ruler-tick.is-major{
+  width:9px;
+}
+
+.etd-ruler-label{
+  position:absolute;
+  font-variant-numeric:var(--tnum);
+  font-weight:600;
+  line-height:1;
+  white-space:nowrap;
+}
+
+/* 横轴读数：贴在刻度右侧、尺带下缘之上 —— 数字既不压在刻度线上，也不越出尺带 */
+.etd-ruler-h .etd-ruler-label{
+  left:2px;
+  bottom:2px;
+}
+
+/* 竖轴读数：旋转 −90°，读作自下而上（y 轴的通用方向；平排会盖住左侧 ~30px 画布）。
+    这个 rotate 只作用在尺外的 chrome 文字上：`.etd-ruler` 整棵子树都在
+   `.etd-world` 之外且 pointer-events:none，与画布落点数学无关，碰不到 4dp 吸附。
+   origin 取 `0 0`（元素左上角），旋转后文字整体落在刻度正上方、尺带内的 11px 宽度里。 */
+.etd-ruler-v .etd-ruler-label{
+  left:0;
+  bottom:0;
+  transform-origin:0 0;
+  transform:rotate(-90deg);
+}
+
+.etd-ruler-corner{
+  position:absolute;
+  left:0;
+  top:0;
+  /* 与标尺同厚（16px），不是 36px。
+     角只是两条尺交汇处的**填充方块**：36px 的角会在画布左上角多盖掉一块，
+     还会被浮在上面的画布 HUD 蹭到（实测 HUD 展开时压住角 9×17px）。
+     z-index 压在两条尺之上，L 形接缝才连得上。 */
+  width:var(--ruler-t, 16px);
+  height:var(--ruler-t, 16px);
+  z-index:1;
+  background:var(--surf);
+}
+
+/* 角块内缘的 L 形发丝线：位置必须与两条尺带的描边**逐像素重合**
+   （15px = 尺带 16px − 1px 描边），否则交点处会出现一条 2px 粗的错位缝。 */
+.etd-ruler-corner::before{
+  content:"";
+  position:absolute;
+  left:15px;
+  top:15px;
+  right:0;
+  bottom:0;
+  border-top:1px solid var(--line-2);
+  border-left:1px solid var(--line-2);
+}
+
+/* 指针位置标记：JS 直接写 transform（不走 state，理由见 Rulers.tsx 文件头）。
+   1px 的实心 accent 线贴在尺带内缘上 —— 与尺带自己的发丝线同一条位置，
+   于是「标记经过」看起来就是尺带内缘被点亮，不需要第二套视觉语言。 */
+.etd-ruler-marker{
+  position:absolute;
+  left:0;
+  top:15px;
+  width:16px;
+  height:0;
+  border-top:1px solid var(--accent);
+  opacity:0;
+  will-change:transform;
+  /* 只给 opacity 过渡：transform 一旦也过渡，标记就会拖在指针后面 150ms */
+  transition:opacity var(--t-fast) var(--ease);
+}
+
+.etd-ruler-marker.is-v{
+  left:15px;
+  top:0;
+  width:0;
+  height:16px;
+  border-top:none;
+  border-left:1px solid var(--accent);
+}
+
+/* ── M9 退场幽灵（2026-10 勾选清单）──────────────────────────────
+   删掉的元素已经从 Doc 里移除，DOM 也没了 —— CSS 无从给它做动画。
+   所以 store 在 `removeComp` / undo / redo 时把「最后的位置」报出来（`lib/motion-fx.ts`），
+   由 Canvas 在这一屏里补一个**空壳**播 180ms 淡出，再接 `.etd-anim-leave` 的缩放。
+   它只是一圈描边，不渲染真实内容：渲染真内容要跑 Node，代价远大于收益。 */
+.etd-ghost{
+  position:absolute;
+  pointer-events:none;
+  border-radius:var(--r-md);
+  background:var(--accent-soft);
+  box-shadow:0 0 0 1px var(--accent-line);
+}
+
+/* 页面芯片：悬停时右侧浮出「×」删除此页（task 14）。
+   删除按钮 absolute 在芯片右侧外，不占布局 —— 页面名位置不会因为出现按钮而抖动。 */
+.etd-pagechip { position: relative; display: inline-flex; }
+.etd-pagedel {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%) scale(.9);
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 99px;
+  background: var(--surf);
+  color: var(--ink-4);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--m-hover) var(--ease), background var(--m-hover) var(--ease), transform var(--m-press) var(--ease-spring);
+}
+.etd-pagechip:hover .etd-pagedel { opacity: 1; pointer-events: auto; }
+.etd-pagedel:hover { background: #DC2626; border-color: transparent; color: #fff; }
+.etd-pagedel:active { transform: translateY(-50%) scale(.94); }
+@media (prefers-reduced-motion: reduce) {
+  .etd-pagedel { transition: none; }
+}
